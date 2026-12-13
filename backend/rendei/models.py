@@ -46,11 +46,12 @@ class Material:
     id: str
     name: str
     category: str
-    usage: Decimal  # Por lote, salvo empaque, que se especifica por pieza.
+    usage: Decimal
     unit: str
     packaging: bool = False
     initial_stock: Decimal = ZERO  # En la unidad de uso.
     initial_value: Decimal | None = None  # Valor total de las existencias.
+    per_piece: bool | None = None  # En proyectos anteriores lo determina packaging.
 
     def __post_init__(self) -> None:
         _decimals(self, "usage", "initial_stock")
@@ -58,6 +59,8 @@ class Material:
         convert(self.initial_stock, self.unit, self.unit)
         if type(self.packaging) is not bool:
             raise ValueError("packaging debe ser booleano")
+        if self.per_piece is not None and type(self.per_piece) is not bool:
+            raise ValueError("per_piece debe ser booleano")
         if self.initial_value is not None:
             _decimals(self, "initial_value")
             if not self.initial_stock and self.initial_value:

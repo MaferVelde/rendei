@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 .app {
+  overflow-wrap: anywhere;
   --bg: #fcf7ef;
   --ink: #003d42;
   --muted: #466266;
@@ -279,6 +280,7 @@ textarea {
   color: var(--muted);
 }
 input,
+select,
 textarea {
   width: 100%;
   min-width: 0;
@@ -287,10 +289,44 @@ textarea {
   color: var(--ink);
   accent-color: var(--green);
 }
+.input {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.input input {
+  flex: 1;
+}
 input {
   border: none;
   background: transparent;
   padding: 0;
+}
+select.input, input.input {
+  display: block;
+  color: var(--ink);
+}
+select, summary {
+  cursor: pointer;
+}
+summary {
+  color: var(--accent);
+  font-weight: 700;
+  padding: 12px 0;
+  min-height: 44px;
+}
+.expenses {
+  border-block: 1px solid var(--border);
+  padding: 4px 0;
+}
+.expenses[open] {
+  padding-bottom: 20px;
+}
+.expenses h3 {
+  margin-top: 12px;
+}
+.row {
+  gap: 8px;
+  flex-wrap: wrap;
 }
 input[type="range"] {
   margin: 24px 0;
@@ -311,7 +347,7 @@ aside :focus-visible:not(h1) {
 .input input:focus {
   outline: none;
 }
-.input:has(input[aria-invalid="true"]) {
+.input:has(input[aria-invalid="true"]), input.input[aria-invalid="true"] {
   border-color: var(--error);
 }
 .field-error {
@@ -365,11 +401,51 @@ footer {
 }
 section {
   display: grid;
-  grid-template-columns: 1.65fr 1fr 1fr 0.85fr 0.95fr 0.9fr;
-  gap: 20px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1.65fr) repeat(4, minmax(0, 1fr));
+  gap: 12px 18px;
+  align-items: start;
   border-bottom: 1px solid var(--border);
-  padding: 12px 0;
+  padding: 24px 0;
+}
+section > * {
+  min-width: 0;
+}
+section .material-title {
+  display: grid;
+  gap: 6px;
+}
+.reference {
+  display: block;
+  margin-top: 10px;
+}
+.material-cost strong {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 16px;
+  color: var(--accent);
+  background: var(--soft);
+}
+.metrics, .wide {
+  grid-column: 1/-1;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--bg);
+  border-radius: 12px;
+  gap: 12px;
+  padding: 14px;
+}
+.inventory {
+  grid-column: 1/-2;
+  font-size: 14px;
+}
+.remove {
+  justify-self: end;
+}
+.add-material {
+  margin: 20px 0;
 }
 section > div,
 section label {
@@ -384,6 +460,9 @@ section > div b {
 section .input {
   margin-top: 3px;
   padding: 8px;
+}
+section select.input {
+  margin-top: 8px;
 }
 .track {
   background: var(--soft);
@@ -412,7 +491,11 @@ section .input {
     padding-top: 12px;
   }
   section {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .material-title {
+    grid-column: 1/-1;
+    grid-template-columns: 1.5fr 1fr;
   }
   .hero article {
     max-width: 620px;
@@ -459,11 +542,14 @@ section .input {
   .items {
     padding: 18px;
   }
-  section {
-    grid-template-columns: 1fr 1fr;
+  section, .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-  section > b {
+  .material-title {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inventory {
     grid-column: 1/-1;
   }
   .foot,

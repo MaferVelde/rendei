@@ -4,11 +4,11 @@
 
 Proyecto individual del **Hackathon AWS desde Cero** · Reto 2, **Inteligencia de Datos**.
 
-Rendei ayudará a quienes venden productos por lote a decidir qué comprar, cuánto cobrar y qué volumen de ventas necesitarían para ofrecer un descuento. Separará el dinero necesario para comprar paquetes completos del costo de los insumos que realmente se usan. Incluirá el pago del propio trabajo.
+Rendei ayuda a quienes venden productos por lote a decidir qué comprar, cuánto cobrar y qué volumen de ventas necesitarían para ofrecer un descuento. Separa el dinero necesario para comprar paquetes completos del costo de los insumos que realmente se usan. Incluye el pago del propio trabajo.
 
 ## Estado del proyecto
 
-La fase 3.2 incorpora una [interfaz local de ocho vistas](frontend/README.md) con React, TypeScript y Vite. Un servidor de desarrollo conecta el [motor en Python](backend/rendei/), el [catálogo simulado](data/catalog_v1.json) y el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json). El motor funciona sin red, credenciales ni dependencias externas. La publicación en AWS y la integración web con Bedrock siguen pendientes. Los consejos actuales se basan en reglas.
+La fase 3.3 permite configurar un emprendimiento en la [interfaz local de ocho vistas](frontend/README.md) con React, TypeScript y Vite. Un servidor de desarrollo conecta el [motor en Python](backend/rendei/), el [catálogo simulado](data/catalog_v1.json), las [plantillas](data/templates_v1.json) y el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json). El motor funciona sin red, credenciales ni dependencias externas. La publicación en AWS y la integración web con Bedrock siguen pendientes. Los consejos actuales se basan en reglas.
 
 | Recurso | Estado |
 | --- | --- |
@@ -63,6 +63,8 @@ Para ganar al menos $800 antes de impuestos se necesitarían **34 ventas** si la
 
 Inicio → Tu idea → Producto → Materiales → Producción → Resultados → Simulador → Consejos.
 
+En **Crear mi emprendimiento**, elige repostería, corte y confección, artesanías o **Producto personalizado** para comenzar con una lista vacía. Ajusta el rendimiento, los consumos, las existencias y las cotizaciones de A y B. En Producción puedes fijar un precio comercial y comparar la ganancia con cada proveedor en Resultados. El simulador permite cambiar precio, ventas y descuento sin sobrescribir el plan.
+
 La opción **Probar el ejemplo** lleva directamente al producto de repostería. Para reproducir la decisión, revisa el precio propio de la base, comprueba los costos, pasa del 0 % al 10 % de descuento y compara los dos objetivos de ventas.
 
 ## Arquitectura prevista
@@ -73,8 +75,7 @@ La interfaz en React, TypeScript y Vite se publicaría en AWS Amplify. Una HTTP 
 
 - Las presentaciones, precios, envíos, cantidades, gastos y ventas son ficticios. La [tabla de insumos](docs/calculos.md) distingue el valor de referencia de A ($250/kg) del precio propio del ejemplo ($240/kg).
 - El presupuesto corresponde a la compra inicial. El capital para operar todo el mes dependerá de las reposiciones, los demás gastos y el momento de cobro.
-- La proyección supone que se vende todo lo producido, con costos unitarios constantes. Excluye impuestos, cotizaciones en vivo y pronósticos de demanda.
-- Repostería es la prioridad. Se prevén plantillas extensibles para confección y artesanías. Las categorías personalizadas quedan para una etapa posterior.
+- La proyección supone producción ajustada a las ventas y costos unitarios constantes. Si las ventas superan la capacidad, se indican los lotes adicionales necesarios. No se valora producto terminado sin vender ni se garantiza demanda.
 
 ## Documentación y pruebas
 
@@ -85,4 +86,4 @@ La interfaz en React, TypeScript y Vite se publicaría en AWS Amplify. Una HTTP 
 | [Arquitectura](docs/arquitectura.md) | Flujo previsto, seguridad, control de uso y respaldo por reglas. |
 | [Pruebas](docs/pruebas.md) | Trazabilidad de los 39 casos originales, resultados del motor y verificaciones pendientes. |
 
-Las pruebas locales contrastan estos importes con cálculos dinámicos y verifican la recuperación de la interfaz. La producción sigue vinculada a las ventas. El precio comercial independiente, los materiales dinámicos y las pruebas en la nube quedan pendientes.
+Las pruebas locales contrastan estos importes con cálculos dinámicos y verifican la personalización y la recuperación de la interfaz. Las pruebas en la nube quedan pendientes.

@@ -83,7 +83,7 @@ def simulate(
         price = number(sale_price, "sale_price")
     if price is not None:
         changed = replace(changed, sale_price=price * (1 - discount / 100))
-    elif discount:
+    elif discount and base is not None:
         raise ValueError("No hay un precio de venta para descontar")
 
     return _differences(original, calculate(changed), discount, costs.monthly_fixed)

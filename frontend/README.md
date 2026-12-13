@@ -1,6 +1,6 @@
 # Rendei · Interfaz local
 
-Demo de repostería en React, TypeScript y CSS. El servidor Python de desarrollo sirve la interfaz compilada y ejecuta el motor existente sobre datos simulados. La aplicación no necesita credenciales de AWS.
+Interfaz de emprendimientos por lote en React, TypeScript y CSS. El servidor Python de desarrollo sirve la interfaz compilada y ejecuta el motor sobre datos simulados o introducidos por la persona usuaria. La aplicación no necesita credenciales de AWS.
 
 ## Ejecutar en Windows
 
@@ -30,12 +30,15 @@ Estas variables llegan al navegador. Nunca incluyas claves, tokens ni secretos. 
 
 ## Edición y recuperación
 
-- Las notas son descriptivas y permanecen en el navegador. El tema se conserva al recargar. La recarga restablece el formulario.
+- **Crear mi emprendimiento** permite elegir una plantilla o un producto personalizado sin materiales. Cambiar de categoría restablece el formulario y solicita confirmación si hay ediciones. El nombre del emprendimiento, la descripción y la región permanecen en el navegador. La recarga conserva el tema y restablece el formulario.
+- Para agregar un insumo, escribe su nombre, selecciona la unidad de consumo y luego una unidad de compra compatible. Elige uso por lote o por pieza. Las existencias se expresan en la unidad de consumo y requieren el valor histórico total. Si falta, el cálculo queda pendiente.
 - Se admite punto o coma como separador decimal, sin agrupación de miles. Un precio propio vacío usa la referencia. El cero es gratuito. Un signo aislado, una fracción incompleta o un número inválido detienen la solicitud hasta corregir el campo.
 - Un cambio válido de presentación elimina el precio propio de esa oferta. Al cambiar de proveedor, espera a que terminen de actualizarse su presentación, precio y envío. La cantidad de uso pertenece a la receta compartida.
 - **Ir al primer error** localiza el campo, incluso si pertenece a otro paso o proveedor. **Reintentar** conserva la edición. **Restablecer ejemplo** cancela las solicitudes anteriores y recupera proveedor A, receta, precios, rendimiento confirmado y descuento inicial.
-- La producción mensual sigue vinculada a las ventas. Con cero lotes, la utilidad refleja los gastos fijos, el costo completo por pieza y el precio sugerido quedan sin definir y no se puede aplicar descuento.
-- El empaque se expresa por pieza. Los totales conservan la precisión interna del motor. El descuento se aplica al precio sugerido. Los consejos usan reglas. AWS, Bedrock, nuevas categorías, materiales dinámicos y precio comercial independiente quedan pendientes.
+- Una cotización incompleta impide declarar un ganador. Puedes calcular con la otra si está completa. Los materiales agregados carecen de referencia simulada.
+- Las ventas vacías usan la capacidad prevista. Con cero ventas, la utilidad refleja los gastos fijos, el costo completo por pieza y el precio sugerido quedan sin definir y el descuento se desactiva. La proyección ajusta la producción a las ventas y no garantiza demanda.
+- En **Producción**, despliega los gastos operativos y elige precio sugerido o comercial. Este último se conserva al comparar proveedores. En **Simulador**, el descuento se aplica al precio simulado o, si está vacío, al precio aplicado del plan. **Restablecer** borra solo los cambios del escenario.
+- Si modificas las plantillas, vuelve a compilar y reinicia el servidor para que ambos usen los mismos datos. Los consejos siguen basados en reglas.
 
 ## Pruebas
 

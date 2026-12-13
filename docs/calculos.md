@@ -137,13 +137,24 @@ El [catálogo](../data/catalog_v1.json) contiene proveedores y referencias simul
 | Producción mensual | `planned_monthly_units` multiplica el rendimiento por los lotes previstos. `monthly_packages` calcula los paquetes para todo el mes desde el inventario inicial, aprovechando sobrantes entre lotes. Incluye los del primer lote. |
 | Rentabilidad mensual | `monthly` usa las unidades vendidas, el costo variable unitario y los fijos mensuales. El desembolso inicial no se multiplica por el número de lotes. Al variar las ventas se supone producción ajustable a ese volumen. El plan de lotes solo cambia si se indica. |
 
-En `Material`, `usage` representa la cantidad por lote, excepto cuando `packaging` es verdadero. En ese caso es la cantidad por pieza. El ejemplo usa un juego por pieza. Se mantiene una presentación activa por insumo y proveedor. `Offer.resize` convierte la referencia y elimina el precio propio de la nueva presentación. La confirmación en pantalla queda pendiente.
+En `Material`, `per_piece` determina si `usage` es por pieza o por lote. Cuando se omite o es nulo se conserva la convención de `packaging` del ejemplo original. Así se puede registrar una mecha por vela sin clasificarla como empaque. Se mantiene una presentación activa por insumo y proveedor. `Offer.resize` convierte la referencia compatible y retira el precio propio anterior. Un cambio de dimensión requiere revisar las cantidades y las ofertas.
+
+Si existen materiales adquiridos, se consume primero su valor histórico proporcional. Una valoración faltante deja el costo pendiente incluso cuando se necesita comprar cero paquetes. Solo se comparan pedidos con la misma lista de necesidades y existencias, importes conocidos y sin incidencias. Un proveedor completo sigue permitiendo calcular aunque el otro esté incompleto.
+
+Con un precio comercial de $200 y 20 ventas, ambos proveedores generan $4,000. A deja $800 y B deja $738.77. El cálculo de B conserva el consumo prorrateado completo antes de multiplicar por el volumen. Las ventas vacías toman la capacidad mensual y el cero explícito representa cero ventas. El escenario ajusta la producción a las ventas, sin valorar productos terminados sin vender ni garantizar pedidos.
 
 Para editar el caso base, `project.with_price("A", "base", None)` devuelve un nuevo proyecto que utiliza la referencia. `calculate` vuelve a sugerir un precio. Para medir el efecto de un cambio aislado, `simulate` mantiene el precio de venta original salvo que se indique otro. A ese precio aplica el descuento, admitido desde 0 % hasta menos de 100 %. Los cambios de materiales afectan al proveedor seleccionado. La reducción porcentual de utilidad se calcula sobre la utilidad original positiva. Con base cero o negativa queda indefinida. Las diferencias monetarias son escenario menos original.
 
 ## 9. Contrato JSON v1 y precisión
 
 `to_payload` devuelve un diccionario serializable con `version`, `kind` y `data`. El tipo `calculation` contiene el resultado descrito arriba. El tipo `simulation` incluye `original`, `scenario`, las diferencias y las metas `required_units`, `required_batches` y `required_units_full_batches`. Son metas condicionadas a vender lo producido.
+
+La fase 3.3 conserva Simulation v1 y añade campos a ambos resultados. Los consumidores anteriores pueden ignorarlos.
+
+- `material.per_piece` indica la base de consumo. Su ausencia conserva el comportamiento histórico.
+- `production.additional_batches` cuenta los lotes adicionales necesarios para cubrir las ventas que exceden la capacidad, redondeando hacia arriba.
+- `monthly.margin_gap` expresa el margen real menos el objetivo en puntos porcentuales o `null` si falta el margen. `monthly.warnings` identifica precio inferior al variable (`below_variable`), pérdida (`loss`) y precio insuficiente para el margen (`below_target`).
+- Una cotización sin costo calculable conserva las filas y deja `monthly` y `production` en `null`, incluso si el simulador conservaba un descuento de otra edición.
 
 - Los importes y porcentajes se entregan como cadenas con dos decimales, redondeados con `ROUND_HALF_UP`. Por ejemplo, el precio sugerido interno de $201.5625 se muestra como `"201.56"`. Los cálculos posteriores conservan el valor interno, por lo que sumar filas ya redondeadas puede diferir del total presentado.
 - Las cantidades decimales conservan su precisión como cadenas. Los conteos de piezas, lotes y paquetes son enteros JSON. Un valor indefinido o pendiente se representa mediante `null`. Los problemas de cotización aparecen en `issues` y las entradas inválidas generan `ValueError`.

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { integerUnit } from "../validation";
+import { integerField, integerUnit } from "../validation";
 
 type Props = {
   name: string;
@@ -9,14 +9,15 @@ type Props = {
   value: string;
   error?: string;
   disabled?: boolean;
+  placeholder?: string;
   onChange: (value: string) => void;
 };
 
 export function NumberField({
-  name, label, accessibleName, unit = "", value, error, disabled, onChange,
+  name, label, accessibleName, unit = "", value, error, disabled, placeholder, onChange,
 }: Props) {
   const id = "field-" + name;
-  const integer = name === "pieces" || name === "batches" || integerUnit(unit);
+  const integer = integerField(name) || integerUnit(unit);
   const field = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // Al aparecer los avisos, mantener a la vista tanto la edición como su error.
@@ -37,7 +38,7 @@ export function NumberField({
           aria-invalid={!!error}
           aria-describedby={error ? id + "-error" : undefined}
           disabled={disabled}
-          placeholder="—"
+          placeholder={placeholder ?? "—"}
           value={value}
           onChange={event => onChange(event.target.value)}
         />

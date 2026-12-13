@@ -1,51 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import { CalculationError, requestSimulation } from "../api/calculations";
 import type { FieldErrors, Form, Simulation } from "../types";
-import { fieldError, validate } from "../validation";
+import { materialIds, newMaterial, template, type Category } from "../templates";
+import { validate, zeroSales } from "../validation";
 
-const initial: Form = {
-  supplier: "A", price_A_base: "240", size: "10", pieces: "4", batches: "5",
-  budget: "800", margin: "20", discount: "0", hours: "2", wage: "80",
-  fixed: "200", energy: "40",
-};
+const initial = template("reposteria");
 
-type Request = { version: number; form: Form; errors: FieldErrors };
+type Request = { version: number; form: Form; errors: FieldErrors; dirty: boolean };
 type Response = { version: number; error?: CalculationError; result?: Simulation };
 
 export function useSimulation() {
   const version = useRef(0);
-  const [request, setRequest] = useState<Request>({ version: 0, form: initial, errors: {} });
+  const [request, setRequest] = useState<Request>({ version: 0, form: initial, errors: {}, dirty: false });
   const [response, setResponse] = useState<Response>();
-  // Conserva la estructura de los campos al editar. Los importes se muestran solo
-  // si la respuesta corresponde a la versión vigente.
-  const [catalog, setCatalog] = useState<Simulation["original"]>();
-  const orders = catalog?.comparison.orders ?? [];
-  const { form, errors } = request;
+  const [synced, setSynced] = useState<string>();
+  const { form, errors, dirty } = request;
+  const ids = materialIds(form);
   const current = response?.version === request.version ? response : undefined;
-  const busy = !current && !Object.keys(errors).length;
+  const busy = !!ids.length && !current && !Object.keys(errors).length;
 
-  function update(patch: Form, reset = false) {
-    // Invalidar antes del siguiente render, incluso si fetch ya terminó.
+  function update(patch: Form, options: { category?: Category; remove?: string } = {}) {
     const id = ++version.current;
-    if (reset) setCatalog(undefined);
+    if (options.category) setSynced(undefined);
     setRequest(previous => {
-      const next = reset ? initial : { ...previous.form, ...patch };
-      if (patch.batches && !fieldError("batches", patch.batches)
-          && Number(patch.batches.replace(",", ".")) === 0)
-        next.discount = "0";
-      return { version: id, form: next, errors: reset ? {} : validate(next, orders) };
+      const next = options.category ? template(options.category) : { ...previous.form, ...patch };
+      if (options.remove) {
+        for (const key of Object.keys(newMaterial(options.remove))) delete next[key];
+      }
+      if (zeroSales(next)) next.discount = "0";
+      const modified = !!options.remove || Object.keys(patch).length > 0;
+      return { version: id, form: next, errors: validate(next),
+        dirty: !options.category && (modified || previous.dirty) };
     });
   }
 
   useEffect(() => {
-    if (Object.keys(request.errors).length) return;
+    if (Object.keys(request.errors).length || !materialIds(request.form).length) return;
     const controller = new AbortController();
     const active = () => version.current === request.version && !controller.signal.aborted;
     const timer = window.setTimeout(async () => {
       try {
         const result = await requestSimulation(request.form, controller.signal);
         if (!active()) return;
-        setCatalog(result.original);
+        setSynced(result.original.supplier_id);
         setResponse({ version: request.version, result });
       } catch (error) {
         if (!active()) return;
@@ -64,11 +61,12 @@ export function useSimulation() {
 
   const error = current?.error;
   return {
-    form, orders, busy, result: current?.result, error: error?.message,
+    form, ids, dirty, busy, result: current?.result, error: error?.message,
     errors: error?.field ? { ...errors, [error.field]: "Revisa este valor." } : errors,
-    switching: busy && catalog?.supplier_id !== form.supplier,
+    switching: busy && !!synced && synced !== form.supplier,
     change: (patch: Form) => update(patch),
     retry: () => update({}),
-    reset: () => update({}, true),
+    remove: (key: string) => update({}, { remove: key }),
+    reset: (category: Category = "reposteria") => update({}, { category }),
   };
 }

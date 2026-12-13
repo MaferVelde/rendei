@@ -12,6 +12,15 @@ export type Line = {
   };
   offer: { unit: string; quantity: string; reference_price: string | null } | null;
   consumed: string | null;
+  unit: string;
+  usage_per_piece: string;
+  cost_per_piece: string | null;
+  remaining_quantity: string | null;
+  remaining_value: string | null;
+  capacity: number | null;
+  price_source: "personalizado" | "estimado" | "pendiente";
+  applied_price: string | null;
+  packages: number | null;
 };
 
 export type Order = {
@@ -29,10 +38,11 @@ export type Order = {
 };
 
 export type Result = {
-  comparison: { orders: Order[] };
+  comparison: { orders: Order[]; cheapest_ids: string[]; max_savings: string | null };
   supplier_id: string;
   production: {
     planned_monthly_units: number;
+    additional_batches?: number;
     variable_per_batch: string;
     variable_per_piece: string;
     full_cost_per_piece: string | null;
@@ -41,6 +51,10 @@ export type Result = {
   } | null;
   monthly: {
     sale_price: string | null;
+    suggested_price: string | null;
+    profit_per_piece: string | null;
+    margin_gap?: string | null;
+    warnings?: string[];
     profit: string;
     break_even_units: number | null;
     revenue: string;

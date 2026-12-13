@@ -20,6 +20,8 @@ class Profitability:
     profit_per_piece: Decimal | None
     actual_margin: Decimal | None
     break_even_units: int | None
+    margin_gap: Decimal | None = None
+    warnings: tuple[str, ...] = ()
 
 
 def units_for_profit(target: Decimal, fixed: Decimal, contribution: Decimal | None) -> int | None:
@@ -51,10 +53,20 @@ def profitability(project: Project, production: Production) -> Profitability:
     else:
         revenue = price * sold if price is not None else ZERO
     profit = revenue - monthly_cost
+    margin = profit * 100 / revenue if revenue else None
+    gap = margin - project.target_margin if margin is not None else None
+    warnings = []
+    if contribution is not None and contribution < 0:
+        warnings.append("below_variable")
+    if profit < 0:
+        warnings.append("loss")
+    # Comparar precios antes de redondear evita falsas alertas por decimales periódicos.
+    if price is not None and suggested is not None and price < suggested:
+        warnings.append("below_target")
     return Profitability(
         target_margin=project.target_margin, suggested_price=suggested, sale_price=price,
         units_sold=sold, contribution=contribution, revenue=revenue, monthly_cost=monthly_cost,
         profit=profit, profit_per_piece=profit / sold if sold else None,
-        actual_margin=profit * 100 / revenue if revenue else None,
+        actual_margin=margin, margin_gap=gap, warnings=tuple(warnings),
         break_even_units=units_for_profit(ZERO, fixed, contribution),
     )

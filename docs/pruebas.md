@@ -1,5 +1,20 @@
 # Plan de pruebas
 
+## Fase 3.3 · personalización del MVP
+
+El 13 de diciembre de 2026 pasaron las 177 pruebas de Python y las 23 pruebas en Chrome. La fase añade 21 casos Python y seis de navegador a las suites de la fase 3.2. También finalizaron correctamente la comprobación de TypeScript y la compilación de Vite. Los comandos de reproducción siguen en la sección de la fase 3.2.
+
+| Regresión | Resultado verificado |
+| --- | --- |
+| Plantillas y restablecimiento | Cancelar conserva la edición. Cambiar de plantilla durante una solicitud descarta los resultados anteriores. Vestido y vela cargan seis materiales cada uno. Restaurar recupera el ejemplo de A por $600. |
+| Proyecto vacío y existencias | Crear una pulsera, agregar cordón, validar piezas enteras, cambiar a cm y m, probar precio cero y eliminar la última fila. Para 100 cm históricos valorados en $80 se consumen $20 y quedan $60. Sin valoración el costo queda pendiente. |
+| M10–M14 · vainilla | Agregar 100 ml por $50 y consumir 10 ml por lote. Se suman $5 por lote y $1.25 por pieza. El variable unitario es $151.25, el completo $161.25, el pedido $650 y el inventario $245. B queda incompleto. Eliminar la fila recupera los resultados originales. |
+| C01 · precio y gastos | Con $200 y 20 ventas se obtienen ingresos de $4,000, utilidad de $800 con A y $738.77 con B. Se verifican precio sugerido, margen, avisos y suma de los gastos variables. |
+| S01–S04 · escenario | Proyectar 25 ventas a $220 antes del 10 % de descuento arroja $198 por pieza y $1,000 de utilidad. Se requieren dos lotes adicionales sobre la capacidad de 20. Restablecer recupera el plan original. |
+| V05 · adaptación de pantalla | Las ocho vistas de artesanías se recorrieron a 1366 y 360 px sin desbordamiento horizontal. Se conserva el recorrido del ejemplo en los seis anchos y ambos temas. |
+
+Ver [pruebas de personalización](../tests/test_personalization.py) y [pruebas en Chrome](../frontend/tests/simulation.test.mjs). Los recuentos corresponden a las suites ejecutadas localmente. Las tablas de fases anteriores conservan su alcance histórico.
+
 ## Fase 3.2 · estabilización local
 
 El 12 de diciembre de 2026 se verificó el frontend compilado contra el servidor local en Windows con Python 3.11.9, pytest 8.4.2, Node.js 26 y Chrome. Pasaron las 156 pruebas de Python (108 originales del motor y 48 del adaptador y de HTTP) y las 17 pruebas de integración en Chrome. TypeScript y la compilación de Vite finalizaron correctamente. Los recuentos de las suites son distintos de los 39 casos de aceptación, algunos de los cuales incluyen tareas de fases posteriores.
