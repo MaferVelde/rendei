@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "simulated": true,
+  "currency": "MXN",
+  "locality": "Los Mochis, Sinaloa",
+  "categories": ["reposteria", "corte_y_confeccion", "artesanias"],
+  "materials": [
+    {"id": "base", "name": "Base de brownie", "category": "reposteria"},
+    {"id": "mezcla", "name": "Mezcla de cheesecake", "category": "reposteria"},
+    {"id": "crema", "name": "Crema para batir", "category": "reposteria"},
+    {"id": "fresas", "name": "Fresas", "category": "reposteria"},
+    {"id": "chocolate", "name": "Chocolate", "category": "reposteria"},
+    {"id": "empaque", "name": "Caja, cordón y etiqueta", "category": "reposteria"}
+  ],
+  "suppliers": [
+    {
+      "id": "A",
+      "shipping": 0,
+      "offers": [
+        {"material_id": "base", "quantity": 1, "unit": "kg", "reference_price": 250},
+        {"material_id": "mezcla", "quantity": 800, "unit": "g", "reference_price": 160},
+        {"material_id": "crema", "quantity": 100, "unit": "ml", "reference_price": 25},
+        {"material_id": "fresas", "quantity": 250, "unit": "g", "reference_price": 50},
+        {"material_id": "chocolate", "quantity": 100, "unit": "g", "reference_price": 25},
+        {"material_id": "empaque", "quantity": 10, "unit": "juego", "reference_price": 100}
+      ]
+    },
+    {
+      "id": "B",
+      "shipping": 50,
+      "offers": [
+        {"material_id": "base", "quantity": 1, "unit": "kg", "reference_price": 230},
+        {"material_id": "mezcla", "quantity": 800, "unit": "g", "reference_price": 150},
+        {"material_id": "crema", "quantity": 100, "unit": "ml", "reference_price": 24},
+        {"material_id": "fresas", "quantity": 250, "unit": "g", "reference_price": 47},
+        {"material_id": "chocolate", "quantity": 100, "unit": "g", "reference_price": 24},
+        {"material_id": "empaque", "quantity": 10, "unit": "juego", "reference_price": 95}
+      ]
+    }
+  ]
+}

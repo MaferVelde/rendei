@@ -8,14 +8,42 @@ Rendei ayudará a quienes venden productos por lote a decidir qué comprar, cuá
 
 ## Estado del proyecto
 
-Esta primera etapa contiene la especificación y los casos de aceptación. La interfaz, el motor de cálculo, el catálogo ejecutable, la API y el despliegue están pendientes. Se reportó una prueba local satisfactoria de Nova Lite por CLI. La integración web sigue pendiente.
+La fase 2 incluye un [motor local en Python](backend/rendei/), un [catálogo simulado](data/catalog_v1.json), el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json) y pruebas automatizadas. El motor funciona sin red, credenciales ni dependencias externas. La interfaz, la API y el despliegue siguen pendientes. La prueba previa de Nova Lite por CLI fue independiente del motor.
 
 | Recurso | Estado |
 | --- | --- |
-| Instalación y ejecución local | Pendiente. Aún no hay aplicación, dependencias ni comandos de arranque. |
+| Ejecución local | Disponible con Python 3.11 desde la raíz del repositorio. |
 | Demo | pendiente |
 | Video | pendiente |
-| Pruebas de la aplicación | Pendientes de implementación y ejecución. |
+| Pruebas | Motor verificado con pytest. Interfaz e integración pendientes. |
+
+## Ejecutar el ejemplo y las pruebas
+
+En PowerShell, crear el entorno una vez con Python 3.11. Si ya existe `.venv`, omitir la primera línea. Solo las pruebas requieren [dependencias de desarrollo](requirements-dev.txt).
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Para consultar el resultado mensual y comparar un descuento del 10 % desde la raíz del repositorio, ejecutar este ejemplo en PowerShell.
+
+```powershell
+@'
+import json
+from decimal import Decimal
+from backend.rendei import calculate, load_project, simulate, to_payload
+
+project = load_project()
+result = to_payload(calculate(project))
+print(json.dumps(result["data"]["monthly"], indent=2))
+comparison = simulate(project, discount=Decimal("10"))
+print(comparison.required_units, comparison.required_units_full_batches)
+'@ | .\.venv\Scripts\python.exe -
+```
+
+El primer bloque de salida contiene la ganancia mensual de $800. La última línea muestra `34 36`. El [contrato de salida](docs/calculos.md) también permite serializar el cálculo o la simulación completos con `json.dumps(to_payload(resultado))`.
 
 ## Una decisión en Los Mochis, Sinaloa
 
@@ -53,6 +81,6 @@ La interfaz en React, TypeScript y Vite se publicaría en AWS Amplify. Una HTTP 
 | [Producto](docs/producto.md) | Ocho vistas, marca, navegación, accesibilidad y criterios de aceptación. |
 | [Cálculos](docs/calculos.md) | Datos de prueba, unidades, compras, consumos, rentabilidad y escenarios. |
 | [Arquitectura](docs/arquitectura.md) | Flujo previsto, seguridad, control de uso y respaldo por reglas. |
-| [Pruebas](docs/pruebas.md) | Entradas, resultados esperados y registro pendiente de cada caso. |
+| [Pruebas](docs/pruebas.md) | Trazabilidad de los 39 casos originales, resultados del motor y verificaciones pendientes. |
 
-Los importes anteriores son resultados esperados para evaluar la futura aplicación. Aún no existe una suite que se pueda ejecutar.
+Las pruebas locales contrastan estos importes con cálculos dinámicos. La navegación, los consejos y el funcionamiento en la nube se verificarán en fases posteriores.
