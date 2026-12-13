@@ -1,0 +1,38 @@
+{
+  "simulated": true,
+  "catalog_version": 1,
+  "product": {
+    "name": "Cheesecake con base de brownie",
+    "category": "reposteria",
+    "diameter_cm": 10,
+    "pieces_per_batch": 4,
+    "batches_per_month": 5,
+    "units_sold": 20
+  },
+  "materials": [
+    {"id": "base", "usage": 500, "unit": "g"},
+    {"id": "mezcla", "usage": 800, "unit": "g"},
+    {"id": "crema", "usage": 80, "unit": "ml"},
+    {"id": "fresas", "usage": 200, "unit": "g"},
+    {"id": "chocolate", "usage": 80, "unit": "g"},
+    {"id": "empaque", "usage": 1, "unit": "juego", "packaging": true}
+  ],
+  "custom_prices": [
+    {"supplier_id": "A", "material_id": "base", "quantity": 1, "unit": "kg", "price": 240}
+  ],
+  "supplier_id": "A",
+  "budget": 800,
+  "target_margin": 20,
+  "sale_price": null,
+  "costs": {
+    "hours": 2,
+    "hourly_rate": 80,
+    "electricity": 40,
+    "gas": 0,
+    "water": 0,
+    "refrigeration": 0,
+    "transport": 0,
+    "other": 0,
+    "monthly_fixed": 200
+  }
+}

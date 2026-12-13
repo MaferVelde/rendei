@@ -1,6 +1,29 @@
 # Plan de pruebas
 
-**Todos los casos están pendientes de ejecución.** Los resultados esperados provienen de la [especificación de producto](producto.md), los [cálculos de referencia](calculos.md) y la [arquitectura prevista](arquitectura.md). No hay una aplicación ejecutable. La prueba local previa de Nova Lite por CLI no valida la integración web.
+**Fase 2 · motor local.** El 12 de diciembre de 2026 se ejecutó la suite con Python 3.11.9 y pytest 8.4.2 en Windows. Pasaron 108 pruebas y fallaron 0. Algunas funciones se ejecutan con varias entradas y otras cubren validaciones adicionales. Este recuento es distinto de los 39 casos de aceptación. No se midió cobertura de líneas.
+
+| Alcance comprobado | Casos | Identificadores |
+| --- | ---: | --- |
+| Motor aprobado | 19 | M01–M05, M07, M09, M11–M13, M16, C01–C06, S01–S02 |
+| Parcial | 10 | V06, M06, M08, M10, M14, M15, C07, S03, S04, S09 |
+| Pendiente | 10 | V01–V05, S05–S08, S10 |
+
+**Motor aprobado** indica que pytest verificó los resultados esperados del cálculo. **Parcial** identifica comprobaciones del motor con acciones de interfaz, consejos o integración aún pendientes. **Pendiente** indica que no se ejecutó ese caso. Ningún estado acredita una prueba de extremo a extremo de la aplicación.
+
+## Reproducir y localizar las pruebas
+
+Desde la raíz, con el [entorno local](../README.md) preparado, ejecutar `.\.venv\Scripts\python.exe -m pytest -q`. Para filtrar por identificador agregar, por ejemplo, `-k M03`. Los nombres de las funciones incluyen los identificadores. Algunas verifican más de uno.
+
+| Archivo | Casos relacionados |
+| --- | --- |
+| [Catálogo y contrato JSON](../tests/test_catalog.py) | V06, carga de datos simulados, precisión y serialización |
+| [Unidades](../tests/test_units.py) | M06 y conversiones en ambos sentidos |
+| [Materiales](../tests/test_materials.py) | M01–M14 y S09, valoración inicial, envíos y empates |
+| [Producción](../tests/test_production.py) | M15–M16, C01 y C07 |
+| [Rentabilidad](../tests/test_profitability.py) | C01–C06 y precisión del punto de equilibrio |
+| [Escenarios](../tests/test_scenarios.py) | S01–S04, cambios de costos e inmutabilidad |
+
+La [especificación de producto](producto.md), los [cálculos de referencia](calculos.md) y la [arquitectura prevista](arquitectura.md) siguen siendo la base de aceptación. La prueba previa de Nova Lite por CLI fue independiente. Esta suite no llama a servicios externos.
 
 ## Preparación y registro
 
@@ -17,52 +40,52 @@
 | V03 | Editar un precio, retroceder, alternar los dos temas y avanzar. | El tema inicial es claro. Los valores y el paso se conservan al cambiar de tema. Al navegar se mantienen las ediciones. | — | — | Pendiente |
 | V04 | Recorrer las ocho vistas solo con teclado, incluidas filas, descuento y restablecimiento. | Orden lógico, foco visible, etiquetas y errores legibles. Se puede completar el recorrido sin ratón. | — | — | Pendiente |
 | V05 | Recorrer las ocho vistas a 360 px en ambos temas. | Una columna, paso actual, controles táctiles etiquetados y precios en tarjetas. Se ven las cifras y se puede navegar sin recortes ni desplazamiento horizontal. | — | — | Pendiente |
-| V06 | Cambiar de 10 a 12 cm y después volver a 10 cm. | Se pide revisar cantidades y confirmar el rendimiento por tamaño. No se inventan porciones. El tamaño original conserva su configuración. | — | — | Pendiente |
+| V06 | Cambiar de 10 a 12 cm y después volver a 10 cm. | Se pide revisar cantidades y confirmar el rendimiento por tamaño. No se inventan porciones. El tamaño original conserva su configuración. | 12 cm conserva cuatro piezas y deja intacto el original. Falta confirmar en pantalla. | 2026-12-12 | Parcial |
 
 ## Materiales, unidades y proveedores
 
 | ID | Entrada o acción | Resultado esperado | Observado | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| M01 | Comparar el primer lote con A y B. | A cuesta $600 con envío cero. B cuesta $570 más $50 de envío, total $620. A ahorra $20. Quedan $200 de efectivo con A. | — | — | Pendiente |
-| M02 | Revisar consumo y sobrantes de A. | Base $120, mezcla $160, crema $20, fresas $40, chocolate $20 y empaque $40. Consumo $400 e inventario $200. La mezcla se agota. | — | — | Pendiente |
-| M03 | Seleccionar B y prorratear la entrega por importe. | El consumo de $379 antes del envío pasa a $412.25. Quedan $207.75 en inventario. La suma es $620. | — | — | Pendiente |
-| M04 | Usar 500 g de una base de 1 kg a $240. Repetir con uso de 0.5 kg. | Ambas entradas dan un paquete, 125 g y $30 de base por pieza. Hay base para ocho piezas, pero la receta completa rinde cuatro, un lote entero. | — | — | Pendiente |
-| M05 | Registrar 0.1 L de crema por paquete y usar 80 ml a $25 el paquete. | La presentación equivale a 100 ml. Se consumen $20 por lote y 20 ml por pieza. | — | — | Pendiente |
-| M06 | Intentar usar 500 ml de una base en kg o comparar juegos con gramos. | Se identifica la incompatibilidad. Se detiene el cálculo afectado y se solicita corregir la unidad. | — | — | Pendiente |
-| M07 | Requerir 1,001 g de base con paquetes de 1 kg. Repetir con 1 g disponible y luego con 1,001 g disponibles. | Se compran dos paquetes, uno y cero respectivamente. El faltante nunca es negativo. | — | — | Pendiente |
-| M08 | Reducir el presupuesto a $590. | Faltan $10 para A y $30 para B. Se advierte que ninguno cabe en el presupuesto aunque el consumo de A sea menor. | — | — | Pendiente |
-| M09 | Agregar un insumo de 100 g a $10 en A, usar 50 g, editar el uso a 100 g y quitar la fila. | La compra pasa a $610 y el consumo a $405, luego a $410. Al quitar la fila vuelven a $600 y $400. | — | — | Pendiente |
-| M10 | Borrar los $240 propios de A. Revisar también el simulador sin descuento y los consejos. | Se usa la referencia de $250. Compra A $610, B $620, ahorro $10, consumo A $405, variable $151.25 y costo completo $161.25 a 20 ventas. Precio sugerido $201.56. Se invalidan los consejos anteriores. | — | — | Pendiente |
-| M11 | Después de M10, volver a ingresar $240 en A. | Se conserva la referencia de $250 y B sigue en $230/kg. A vuelve a $600 de compra, $400 de consumo, $160 de costo completo y $200 de precio sugerido. | — | — | Pendiente |
-| M12 | Escribir cero como precio propio de la base de A y después restaurar la referencia. | Cero se aplica como gratuito. Compra $360 y consumo $280. Al restaurar se aplican $250/kg y la compra es de $610. | — | — | Pendiente |
-| M13 | Dejar un insumo necesario de A sin precio propio ni referencia. | El precio queda pendiente. A no tiene total válido ni se declara ganador. No se arrastran resultados anteriores. | — | — | Pendiente |
-| M14 | Cambiar la presentación de base de A de 1 kg a 500 g. | La referencia equivalente es $125 por paquete. Se solicita confirmar el precio propio. No se heredan $240 para el nuevo paquete ni se cambia B. | — | — | Pendiente |
-| M15 | Pasar a cinco piezas con 500 g de base. Confirmar los demás ingredientes sin cambios y usar cuatro lotes para 20 ventas. | Base de 100 g y $24 por pieza. Se consumen cinco juegos de empaque por $50. Consumo total $410, variable $122 y costo completo $132. Se actualizan comparador, simulador y consejos. | — | — | Pendiente |
-| M16 | Repetir M15 conservando cinco lotes y confirmar 25 ventas. | Se proyectan 25 piezas. El costo completo es $130. El plan de empaques requiere 25 juegos, tres paquetes de diez para comprar el mes desde cero. | — | — | Pendiente |
+| M01 | Comparar el primer lote con A y B. | A cuesta $600 con envío cero. B cuesta $570 más $50 de envío, total $620. A ahorra $20. Quedan $200 de efectivo con A. | A $600, B $620, ahorro $20 y efectivo libre $200. | 2026-12-12 | Motor aprobado |
+| M02 | Revisar consumo y sobrantes de A. | Base $120, mezcla $160, crema $20, fresas $40, chocolate $20 y empaque $40. Consumo $400 e inventario $200. La mezcla se agota. | Consumo $400 e inventario $200. Mezcla restante 0 g. | 2026-12-12 | Motor aprobado |
+| M03 | Seleccionar B y prorratear la entrega por importe. | El consumo de $379 antes del envío pasa a $412.25. Quedan $207.75 en inventario. La suma es $620. | $379 antes del envío, $412.25 con envío y $207.75 en inventario. | 2026-12-12 | Motor aprobado |
+| M04 | Usar 500 g de una base de 1 kg a $240. Repetir con uso de 0.5 kg. | Ambas entradas dan un paquete, 125 g y $30 de base por pieza. Hay base para ocho piezas, pero la receta completa rinde cuatro, un lote entero. | Ambas unidades dan 125 g y $30 por pieza. La mezcla limita a cuatro. | 2026-12-12 | Motor aprobado |
+| M05 | Registrar 0.1 L de crema por paquete y usar 80 ml a $25 el paquete. | La presentación equivale a 100 ml. Se consumen $20 por lote y 20 ml por pieza. | 100 ml de contenido, 20 ml por pieza y $20 consumidos. | 2026-12-12 | Motor aprobado |
+| M06 | Intentar usar 500 ml de una base en kg o comparar juegos con gramos. | Se identifica la incompatibilidad. Se detiene el cálculo afectado y se solicita corregir la unidad. | Se rechaza la cotización incompatible. Falta la indicación en pantalla. | 2026-12-12 | Parcial |
+| M07 | Requerir 1,001 g de base con paquetes de 1 kg. Repetir con 1 g disponible y luego con 1,001 g disponibles. | Se compran dos paquetes, uno y cero respectivamente. El faltante nunca es negativo. | Dos, uno y cero paquetes para las tres entradas. | 2026-12-12 | Motor aprobado |
+| M08 | Reducir el presupuesto a $590. | Faltan $10 para A y $30 para B. Se advierte que ninguno cabe en el presupuesto aunque el consumo de A sea menor. | Faltan $10 con A y $30 con B. Falta el aviso visual. | 2026-12-12 | Parcial |
+| M09 | Agregar un insumo de 100 g a $10 en A, usar 50 g, editar el uso a 100 g y quitar la fila. | La compra pasa a $610 y el consumo a $405, luego a $410. Al quitar la fila vuelven a $600 y $400. | Se recuperan los $600 de compra y $400 de consumo al quitar la fila. | 2026-12-12 | Motor aprobado |
+| M10 | Borrar los $240 propios de A. Revisar también el simulador sin descuento y los consejos. | Se usa la referencia de $250. Compra A $610, B $620, ahorro $10, consumo A $405, variable $151.25 y costo completo $161.25 a 20 ventas. Precio sugerido $201.56. Se invalidan los consejos anteriores. | A $610, consumo $405, variable $151.25, completo $161.25 y precio $201.56. Faltan consejos. | 2026-12-12 | Parcial |
+| M11 | Después de M10, volver a ingresar $240 en A. | Se conserva la referencia de $250 y B sigue en $230/kg. A vuelve a $600 de compra, $400 de consumo, $160 de costo completo y $200 de precio sugerido. | A $600 y B sin cambios. Costo $160 y precio $200. | 2026-12-12 | Motor aprobado |
+| M12 | Escribir cero como precio propio de la base de A y después restaurar la referencia. | Cero se aplica como gratuito. Compra $360 y consumo $280. Al restaurar se aplican $250/kg y la compra es de $610. | El cero da compra de $360 y consumo de $280. Restaurar da $610. | 2026-12-12 | Motor aprobado |
+| M13 | Dejar un insumo necesario de A sin precio propio ni referencia. | El precio queda pendiente. A no tiene total válido ni se declara ganador. No se arrastran resultados anteriores. | Precio pendiente, total y rentabilidad sin determinar. No se elige ganador. | 2026-12-12 | Motor aprobado |
+| M14 | Cambiar la presentación de base de A de 1 kg a 500 g. | La referencia equivalente es $125 por paquete. Se solicita confirmar el precio propio. No se heredan $240 para el nuevo paquete ni se cambia B. | Referencia de $125 y precio propio ausente. Falta pedir confirmación en la interfaz. | 2026-12-12 | Parcial |
+| M15 | Pasar a cinco piezas con 500 g de base. Confirmar los demás ingredientes sin cambios y usar cuatro lotes para 20 ventas. | Base de 100 g y $24 por pieza. Se consumen cinco juegos de empaque por $50. Consumo total $410, variable $122 y costo completo $132. Se actualizan comparador, simulador y consejos. | 100 g y $24 por pieza, cinco juegos, consumo $410, variable $122 y completo $132. Faltan consejos. | 2026-12-12 | Parcial |
+| M16 | Repetir M15 conservando cinco lotes y confirmar 25 ventas. | Se proyectan 25 piezas. El costo completo es $130. El plan de empaques requiere 25 juegos, tres paquetes de diez para comprar el mes desde cero. | 25 piezas, tres paquetes de empaque al mes y costo completo de $130. | 2026-12-12 | Motor aprobado |
 
 ## Producción, rentabilidad y validaciones
 
 | ID | Entrada o acción | Resultado esperado | Observado | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| C01 | Revisar Producción y Resultados con A. | Trabajo $160 y energía $40 por lote. Variable $600 por lote y $150 por pieza. Costo completo $160, precio $200, ingresos $4,000, costos $3,200, ganancia $800 y margen 20 %. | — | — | Pendiente |
-| C02 | Mantener el precio en $200 y comparar tres y cuatro ventas con producción ajustable. | Tres ventas dejan una pérdida de $50. Cuatro cubren los gastos con ganancia cero. Equilibrio en cuatro piezas. | — | — | Pendiente |
-| C03 | Probar márgenes de −1 %, 100 % y 105 %. Luego probar 0 %. | Los tres primeros se rechazan sin dividir entre cero. Al 0 % el precio sugerido es $160 con ganancia cero a 20 ventas. | — | — | Pendiente |
-| C04 | Indicar cero ventas y cero producción, con $200 fijos. | Ingresos cero, pérdida de $200 y margen indefinido. No se distribuyen fijos entre cero piezas ni se deriva un precio de ese volumen. | — | — | Pendiente |
-| C05 | Fijar precio de $155 a 20 ventas, por debajo del costo completo de $160. | La contribución es positiva, $5 por pieza. Hay pérdida de $100 a 20 ventas y equilibrio a 40 ventas. | — | — | Pendiente |
-| C06 | Usar precios de $140 y $150 con variable de $150 y fijos de $200. | Con 20 ventas se pierden $400 y $200 respectivamente. No existe equilibrio ni meta alcanzable de $800 con esos costos. | — | — | Pendiente |
-| C07 | Probar rendimiento cero, contenido de paquete cero, cantidad o tarifa negativa y ventas de 2.5 piezas. | Cada entrada se rechaza en su campo. Se conserva lo demás y no se generan cifras inválidas. | — | — | Pendiente |
+| C01 | Revisar Producción y Resultados con A. | Trabajo $160 y energía $40 por lote. Variable $600 por lote y $150 por pieza. Costo completo $160, precio $200, ingresos $4,000, costos $3,200, ganancia $800 y margen 20 %. | Variable $150, completo $160, precio $200, utilidad $800 y margen 20 %. | 2026-12-12 | Motor aprobado |
+| C02 | Mantener el precio en $200 y comparar tres y cuatro ventas con producción ajustable. | Tres ventas dejan una pérdida de $50. Cuatro cubren los gastos con ganancia cero. Equilibrio en cuatro piezas. | Con tres ventas se pierden $50 y con cuatro se alcanza el equilibrio. | 2026-12-12 | Motor aprobado |
+| C03 | Probar márgenes de −1 %, 100 % y 105 %. Luego probar 0 %. | Los tres primeros se rechazan sin dividir entre cero. Al 0 % el precio sugerido es $160 con ganancia cero a 20 ventas. | Se rechazan los márgenes inválidos. Al 0 % el precio es $160. | 2026-12-12 | Motor aprobado |
+| C04 | Indicar cero ventas y cero producción, con $200 fijos. | Ingresos cero, pérdida de $200 y margen indefinido. No se distribuyen fijos entre cero piezas ni se deriva un precio de ese volumen. | Ingresos cero, pérdida de $200, margen y costo completo indefinidos. | 2026-12-12 | Motor aprobado |
+| C05 | Fijar precio de $155 a 20 ventas, por debajo del costo completo de $160. | La contribución es positiva, $5 por pieza. Hay pérdida de $100 a 20 ventas y equilibrio a 40 ventas. | Contribución $5, pérdida $100 y equilibrio a 40 ventas. | 2026-12-12 | Motor aprobado |
+| C06 | Usar precios de $140 y $150 con variable de $150 y fijos de $200. | Con 20 ventas se pierden $400 y $200 respectivamente. No existe equilibrio ni meta alcanzable de $800 con esos costos. | Pérdidas de $400 y $200. Sin equilibrio ni meta alcanzable. | 2026-12-12 | Motor aprobado |
+| C07 | Probar rendimiento cero, contenido de paquete cero, cantidad o tarifa negativa y ventas de 2.5 piezas. | Cada entrada se rechaza en su campo. Se conserva lo demás y no se generan cifras inválidas. | Se rechazan los valores inválidos. Falta verificar la corrección en el formulario. | 2026-12-12 | Parcial |
 
 ## Simulación, consejos y recuperación
 
 | ID | Entrada o acción | Resultado esperado | Observado | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| S01 | Abrir el simulador y cambiar de 0 % a 10 % con 20 ventas. | El original conserva $800 de ganancia. El escenario muestra precio $180, ingresos $3,600, costos $3,200, ganancia $400 y margen 11.11 %. | — | — | Pendiente |
-| S02 | Con descuento del 10 %, comparar 33 y 34 piezas con producción ajustable. | Se ganan $790 y $820. La primera cantidad entera que alcanza al menos $800 es 34. | — | — | Pendiente |
-| S03 | Con el mismo descuento vender ocho y nueve lotes completos. | Con 32 piezas se ganan $760. Con 36 se ganan $880. Se necesitan nueve lotes y se aclara que la demanda es incierta. | — | — | Pendiente |
-| S04 | Cambiar ventas y descuento y usar Restablecer. | El simulador vuelve a 0 %, 20 ventas, precio de $200 y ganancia de $800. El escenario original permanece intacto. | — | — | Pendiente |
+| S01 | Abrir el simulador y cambiar de 0 % a 10 % con 20 ventas. | El original conserva $800 de ganancia. El escenario muestra precio $180, ingresos $3,600, costos $3,200, ganancia $400 y margen 11.11 %. | Precio $180, ingresos $3,600, costo $3,200, utilidad $400 y margen 11.11 %. | 2026-12-12 | Motor aprobado |
+| S02 | Con descuento del 10 %, comparar 33 y 34 piezas con producción ajustable. | Se ganan $790 y $820. La primera cantidad entera que alcanza al menos $800 es 34. | 33 ventas dan $790 y 34 dan $820. La meta es 34. | 2026-12-12 | Motor aprobado |
+| S03 | Con el mismo descuento vender ocho y nueve lotes completos. | Con 32 piezas se ganan $760. Con 36 se ganan $880. Se necesitan nueve lotes y se aclara que la demanda es incierta. | Ocho lotes dan $760 y nueve dan $880. Falta verificar el aviso de demanda. | 2026-12-12 | Parcial |
+| S04 | Cambiar ventas y descuento y usar Restablecer. | El simulador vuelve a 0 %, 20 ventas, precio de $200 y ganancia de $800. El escenario original permanece intacto. | Repetir sin cambios recupera el original. Falta probar el control Restablecer. | 2026-12-12 | Parcial |
 | S05 | Calcular y simular sin pedir IA. Luego solicitar un consejo y recibir una explicación válida. | Solo se invoca el modelo al solicitarlo. La respuesta identificada como IA explica las cifras comprobadas y sus límites. | — | — | Pendiente |
 | S06 | Simular caída, tiempo agotado o límite de uso de Nova Lite. | Se conservan los cálculos. Aparece Reglas de cálculo con las metas de 34 o 36 ventas para el ejemplo descontado y se puede volver a revisar costos. | — | — | Pendiente |
 | S07 | Recibir una respuesta que afirma que bastan 33 ventas o que garantiza demanda. | Se descarta la explicación y se muestran consejos identificados como Reglas de cálculo. | — | — | Pendiente |
 | S08 | Cambiar el precio o el rendimiento antes de que llegue un consejo solicitado. | La respuesta anterior se descarta. Las cifras de comparación, simulación y consejos corresponden a la última edición confirmada. | — | — | Pendiente |
-| S09 | Simular una falla de la API de cálculo o la ausencia de un precio imprescindible del catálogo. | Se identifican los datos que no se pueden validar. Se conservan las entradas y se permite reintentar o completarlas sin fabricar resultados. | — | — | Pendiente |
+| S09 | Simular una falla de la API de cálculo o la ausencia de un precio imprescindible del catálogo. | Se identifican los datos que no se pueden validar. Se conservan las entradas y se permite reintentar o completarlas sin fabricar resultados. | La ausencia de precio deja el costo pendiente. Falta la recuperación ante falla de API. | 2026-12-12 | Parcial |
 | S10 | En pruebas con datos ficticios, revisar el resumen enviado al modelo y los registros de operación. | El modelo recibe solo cifras y contexto mínimo. Los registros omiten cuerpos, recetas, datos de contacto, credenciales y respuestas del modelo. | — | — | Pendiente |

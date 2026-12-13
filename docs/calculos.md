@@ -20,7 +20,7 @@ Crema, fresas y chocolate forman la cobertura. Con A se compran por $100 y se co
 
 ## 2. Unidades y precios aplicados
 
-- Convertir masa a gramos (1 kg = 1,000 g) y volumen a mililitros (1 L = 1,000 ml). Contar piezas y juegos en su propia unidad. Solo se pueden dividir o comparar cantidades compatibles. No convertir gramos en mililitros por suposición.
+- Convertir masa a gramos (1 kg = 1,000 g), volumen a mililitros (1 L = 1,000 ml) y longitud a centímetros (1 m = 100 cm). Se admiten las conversiones inversas. Contar piezas y juegos en su propia unidad. Solo se pueden dividir o comparar cantidades compatibles. No convertir gramos en mililitros por suposición.
 - Exigir contenido de paquete positivo, rendimiento entero positivo, ventas enteras no negativas y cantidades, costos y tiempos no negativos. Para empaques indivisibles usar juegos enteros.
 - Identificar el precio por insumo, presentación y proveedor. Conservar la referencia y su fuente. Si hay precio propio, usarlo, incluso si es cero. Si está vacío, usar la referencia. Si faltan ambos, marcar el precio como **pendiente** y evitar totales concluyentes para esa opción.
 - Al cambiar de presentación, calcular la referencia equivalente como `referencia anterior × contenido nuevo / contenido anterior` en la misma unidad. Por ejemplo, $250 por 1 kg equivalen a $125 por 500 g. Pedir confirmación del precio propio para el nuevo paquete. Mantener intactos los otros proveedores y presentaciones.
@@ -35,11 +35,19 @@ La comparación parte de las mismas necesidades y existencias iniciales para amb
 3. La **compra entregada** suma las filas y el envío de un solo pedido. Si no se necesita comprar, no se carga un envío. Comparar este desembolso con el presupuesto y mostrar el saldo o faltante.
 4. El **inventario final en unidades** es `existencia inicial + paquetes × contenido − cantidad requerida`. El costo del consumo corresponde solo a la cantidad usada. En el ejemplo, con existencias iniciales en cero, el valor sobrante es la compra entregada menos el consumo.
 
+### Valor de las existencias iniciales
+
+El motor consume primero las existencias previas de cada insumo, tomadas como una sola partida. `initial_stock` se expresa en la unidad de uso y `initial_value` es su valor total histórico, incluido cualquier envío anterior. El consumo de esa partida vale `valor inicial × cantidad usada de la partida / cantidad inicial`. Solo el faltante usa el costo de la compra nueva con su parte del envío.
+
+Por ejemplo, si se tienen 200 g de base valorados en $30 y se necesitan 500 g, se usan los 200 g y se compran los 1,000 g del paquete de B. Para este pedido de un único insumo, el paquete cuesta $230 más $50 de entrega. Los 300 g nuevos consumidos valen $84. El consumo total es $114 y los 700 g restantes valen $196. Se conserva la igualdad `valor inicial + desembolso = consumo + valor restante`.
+
+Con existencias positivas y sin valoración, se informa el problema en `issues`. Las cantidades y el desembolso conocido siguen disponibles. El costo consumido, la valoración total restante y la rentabilidad quedan incompletos. Un valor inicial explícito de cero sí es válido.
+
 ### Cómo se distribuye el envío
 
 Para cada fila con compra, repartir el envío en proporción al importe de esa fila antes del envío. El costo por unidad normalizada es `(importe de fila + envío asignado) / cantidad comprada`. Multiplicar ese costo por el uso del lote para valorar lo consumido. La parte del envío de lo que sobra queda en inventario. Evitar contabilizar el envío dos veces.
 
-Si todo el pedido es gratuito y el envío es cero, el costo de adquisición es cero. Si el subtotal es cero y hay envío de pago, se conoce el desembolso, pero queda pendiente definir su reparto. No dividir entre cero. Para incorporar existencias previas al costo se necesitará su valoración. El ejemplo parte de cero.
+Si todo el pedido es gratuito y el envío es cero, el costo de adquisición es cero. Si el subtotal es cero y hay envío de pago, se conoce el desembolso, pero queda pendiente definir su reparto. No dividir entre cero. El ejemplo parte de inventario inicial cero.
 
 | Primer pedido | A con precio propio | B |
 | --- | ---: | ---: |
@@ -60,7 +68,7 @@ Cada tamaño conserva su receta y sus piezas vendibles por lote. Un cambio de di
 
 - **Uso por pieza** = uso por lote / piezas vendibles. Para la base, `500 g / 4 = 125 g`. A $240 por 1,000 g, la base cuesta $30 por pieza.
 - **Piezas posibles por insumo** = parte entera de `cantidad disponible / uso por pieza`. Se consideran solo los insumos requeridos con uso positivo, incluido el empaque.
-- **Capacidad de la receta** = mínimo de esas capacidades. Con una presentación de cada fila se obtienen capacidades de 8, 4, 5, 5, 5 y 10 piezas, en el orden de la tabla. La mezcla limita el conjunto a cuatro.
+- **Capacidad de la receta** = mínimo de esas capacidades. Con una presentación de cada fila se obtienen capacidades de 8, 4, 5, 5, 5 y 10 piezas, en el orden de la tabla. La mezcla limita el conjunto a cuatro. Si hay empate, se devuelven todos los insumos que alcanzan el mínimo.
 - **Lotes enteros posibles** = parte entera de `capacidad de la receta / piezas por lote`. En el ejemplo se puede hacer un lote completo.
 
 ## 5. Costo, margen y punto de equilibrio
@@ -116,3 +124,27 @@ El objetivo es recuperar la **ganancia mensual**. Incluso con 36 ventas, el marg
 Si en el último caso se conservan las demás cantidades, las horas y la energía, el empaque cuesta $50 por lote. El consumo sube a $410 y el variable por pieza queda en `(410 + 160 + 40) / 5 = $122`. Con cuatro lotes y 20 ventas, el costo completo es $132. Con cinco lotes y 25 ventas, es $130. Estos dos supuestos se distinguen para evitar cambiar las ventas sin confirmación.
 
 Cada edición válida actualiza el comparador, los resultados, la base del simulador y los consejos. Si quedan datos pendientes, no presentar cifras ni recomendaciones de la versión anterior.
+
+## 8. Uso del motor local
+
+El [catálogo](../data/catalog_v1.json) contiene proveedores y referencias simuladas. El [ejemplo](../data/examples/cheesecake_brownie.json) especifica la receta, la presentación a la que corresponde cada precio propio, los costos y el plan de ventas. Los campos de entrada numéricos se leen como enteros o `Decimal`. Usar `null` para un precio ausente. El importe conjunto de energía y refrigeración del ejemplo se registra una sola vez, en electricidad, por falta de un desglose más preciso.
+
+| Horizonte | Salida de `calculate(project)` |
+| --- | --- |
+| Desembolso inicial | `comparison.orders` muestra los paquetes del primer lote, subtotal, envío, total, efectivo libre y faltante de cada proveedor. `extra_cost` mide cuánto excede cada pedido al más económico y `max_savings` es la mayor diferencia. La elección explícita `supplier_id` se conserva. |
+| Consumo de un lote | `consumed` incluye los empaques y el envío atribuible al consumo. `production` suma mano de obra, electricidad, gas, agua, refrigeración, transporte de producción y otros variables. El transporte adicional excluye la entrega de insumos. |
+| Inventario | Cada fila indica cantidades normalizadas antes y después del lote, costos y capacidad de producción con lo disponible antes del consumo. `inventory_value` es el valor del sobrante. |
+| Producción mensual | `planned_monthly_units` multiplica el rendimiento por los lotes previstos. `monthly_packages` calcula los paquetes para todo el mes desde el inventario inicial, aprovechando sobrantes entre lotes. Incluye los del primer lote. |
+| Rentabilidad mensual | `monthly` usa las unidades vendidas, el costo variable unitario y los fijos mensuales. El desembolso inicial no se multiplica por el número de lotes. Al variar las ventas se supone producción ajustable a ese volumen. El plan de lotes solo cambia si se indica. |
+
+En `Material`, `usage` representa la cantidad por lote, excepto cuando `packaging` es verdadero. En ese caso es la cantidad por pieza. El ejemplo usa un juego por pieza. Se mantiene una presentación activa por insumo y proveedor. `Offer.resize` convierte la referencia y elimina el precio propio de la nueva presentación. La confirmación en pantalla queda pendiente.
+
+Para editar el caso base, `project.with_price("A", "base", None)` devuelve un nuevo proyecto que utiliza la referencia. `calculate` vuelve a sugerir un precio. Para medir el efecto de un cambio aislado, `simulate` mantiene el precio de venta original salvo que se indique otro. A ese precio aplica el descuento, admitido desde 0 % hasta menos de 100 %. Los cambios de materiales afectan al proveedor seleccionado. La reducción porcentual de utilidad se calcula sobre la utilidad original positiva. Con base cero o negativa queda indefinida. Las diferencias monetarias son escenario menos original.
+
+## 9. Contrato JSON v1 y precisión
+
+`to_payload` devuelve un diccionario serializable con `version`, `kind` y `data`. El tipo `calculation` contiene el resultado descrito arriba. El tipo `simulation` incluye `original`, `scenario`, las diferencias y las metas `required_units`, `required_batches` y `required_units_full_batches`. Son metas condicionadas a vender lo producido.
+
+- Los importes y porcentajes se entregan como cadenas con dos decimales, redondeados con `ROUND_HALF_UP`. Por ejemplo, el precio sugerido interno de $201.5625 se muestra como `"201.56"`. Los cálculos posteriores conservan el valor interno, por lo que sumar filas ya redondeadas puede diferir del total presentado.
+- Las cantidades decimales conservan su precisión como cadenas. Los conteos de piezas, lotes y paquetes son enteros JSON. Un valor indefinido o pendiente se representa mediante `null`. Los problemas de cotización aparecen en `issues` y las entradas inválidas generan `ValueError`.
+- Para paquetes se usa cociente entero y residuo. En los umbrales financieros se reservan seis de las 28 cifras significativas de `Decimal` como guarda contra residuos de divisiones periódicas. Se aplica el techo al cociente con 22 cifras significativas, sin redondear previamente los importes a centavos.
