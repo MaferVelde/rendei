@@ -1,0 +1,45 @@
+"""Construye el ZIP de Lambda con fuentes y datos de ejecución exclusivamente."""
+
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "build" / "rendei-lambda.zip"
+FILES = (
+    "backend/lambda_function.py",
+    "backend/rendei/__init__.py",
+    "backend/rendei/catalog.py",
+    "backend/rendei/materials.py",
+    "backend/rendei/models.py",
+    "backend/rendei/production.py",
+    "backend/rendei/profitability.py",
+    "backend/rendei/scenarios.py",
+    "backend/rendei/serialization.py",
+    "backend/rendei/units.py",
+    "frontend/adapter.py",
+    "data/catalog_v1.json",
+    "data/examples/cheesecake_brownie.json",
+    "data/templates_v1.json",
+)
+
+
+def build_package(output: Path = OUTPUT) -> Path:
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        for name in FILES:
+            # Fijar fecha, permisos Unix y saltos de línea incluso en Windows.
+            entry = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            content = (ROOT / name).read_text(encoding="utf-8")
+            archive.writestr(entry, content, compress_type=ZIP_DEFLATED, compresslevel=9)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(buffer.getvalue())
+    return output
+
+
+if __name__ == "__main__":
+    package = build_package()
+    print(f"{package.relative_to(ROOT)} ({len(FILES)} archivos, {package.stat().st_size} bytes)")

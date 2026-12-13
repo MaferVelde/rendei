@@ -8,14 +8,16 @@ Rendei ayuda a quienes venden productos por lote a decidir qué comprar, cuánto
 
 ## Estado del proyecto
 
-La fase 3.3 permite configurar un emprendimiento en la [interfaz local de ocho vistas](frontend/README.md) con React, TypeScript y Vite. Un servidor de desarrollo conecta el [motor en Python](backend/rendei/), el [catálogo simulado](data/catalog_v1.json), las [plantillas](data/templates_v1.json) y el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json). El motor funciona sin red, credenciales ni dependencias externas. La publicación en AWS y la integración web con Bedrock siguen pendientes. Los consejos actuales se basan en reglas.
+Rendei permite configurar un emprendimiento en la [interfaz local de ocho vistas](frontend/README.md) con React, TypeScript y Vite. Un servidor de desarrollo conecta el [motor en Python](backend/rendei/), el [catálogo simulado](data/catalog_v1.json), las [plantillas](data/templates_v1.json) y el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json). El motor funciona sin red, credenciales ni dependencias externas. Los consejos actuales se basan en reglas.
+
+Las fases 4.1 y 4.2 añaden un [handler para HTTP API v2 y un ZIP reproducible](docs/arquitectura.md#lambda-y-http-api-v2) con [pruebas locales](docs/pruebas.md#fases-41-y-42). La publicación en AWS y la integración web con Bedrock siguen pendientes.
 
 | Recurso | Estado |
 | --- | --- |
 | Ejecución local | Motor con Python 3.11 e interfaz compilada con Node.js y npm. |
 | Demo | pendiente |
 | Video | pendiente |
-| Pruebas | Pytest para motor, adaptador y HTTP local. Chrome con Playwright para la interfaz. |
+| Pruebas | Pytest para motor, adaptador, HTTP local, handler y paquete extraído. Chrome con Playwright para la interfaz. |
 
 Para recorrer la aplicación, sigue las [instrucciones del frontend](frontend/README.md). La configuración predeterminada usa `POST /api/simular` en el mismo origen. Se puede reintentar sin perder las ediciones o restablecer el ejemplo completo.
 

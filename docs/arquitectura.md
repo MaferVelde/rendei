@@ -1,4 +1,4 @@
-# Arquitectura prevista
+# Arquitectura local y propuesta para AWS
 
 ## Implementación local de la fase 3.3
 
@@ -22,7 +22,36 @@ El formulario anterior sigue siendo válido. Sin categoría ni lista de material
 | `sales`, `priceMode`, `commercial` | Ventas mensuales del plan, modalidad `suggested` o `commercial` y precio definido en esta última. |
 | `scenarioPrice`, `scenarioSales`, `discount` | Sustituciones opcionales y descuento del escenario. El motor conserva el original. |
 
-Una función Lambda futura podría reutilizar `adapt_form` y `evaluate` después de adaptar la recepción de eventos y la lectura del catálogo y las plantillas. Las fórmulas y la serialización financiera permanecen en el motor. No se ha desplegado esta integración.
+## Lambda y HTTP API v2
+
+En las fases 4.1 y 4.2 se preparó [`backend/lambda_function.py`](../backend/lambda_function.py) para el runtime **Python 3.11** (`python3.11`). El punto de entrada es **`backend.lambda_function.lambda_handler`**. Se ha validado en local. No hay un despliegue de esta integración.
+
+`lambda_handler(event, context)` recibe eventos con `version: "2.0"`, método en `requestContext.http.method` y ruta en `rawPath` o, si falta, `requestContext.http.path`. Las rutas deben llegar sin prefijo de etapa. La respuesta proxy incluye `statusCode`, `headers`, `body` como texto JSON y `isBase64Encoded: false`.
+
+| Solicitud o condición | Respuesta del handler |
+| --- | --- |
+| `GET /api/health` | 200 con `{"status":"ok"}`. No calcula ni consulta servicios externos. |
+| `POST /api/simular` | 200 con Simulation v1. Acepta el formulario descrito arriba con `Content-Type: application/json` y cuerpo UTF-8. |
+| Evento inválido, tipo incorrecto, cuerpo ausente, JSON, UTF-8 o Base64 inválidos, o tamaño excesivo | 400 con `error`. Igual que el servidor local, admite de 1 a 32 767 bytes, medidos después de decodificar Base64 si `isBase64Encoded` es verdadero. |
+| Ruta desconocida o método incorrecto en una ruta conocida | 404 o 405 respectivamente. El 405 incluye `Allow`. |
+| Datos inválidos para el cálculo | 422 con `error` y, para `FieldError`, `field`. |
+| Excepción inesperada | 500 con un mensaje genérico. |
+
+El handler lee las fracciones JSON con `Decimal` y llama a `frontend.adapter.evaluate`. El motor conserva las fórmulas y el redondeo de Simulation v1. El registro JSON contiene solo el identificador de solicitud disponible, método, ruta conocida, estado, duración en milisegundos y categoría de error cuando corresponde. Los valores desconocidos de ruta y método se sustituyen por etiquetas fijas.
+
+### Paquete y configuración
+
+Desde la raíz del repositorio en PowerShell, con el entorno Python preparado, ejecutar
+
+```powershell
+.\.venv\Scripts\python.exe scripts/package_lambda.py
+```
+
+El [empaquetador](../scripts/package_lambda.py) genera **`build/rendei-lambda.zip`**. La carpeta `build/` ya está ignorada por Git. El ZIP conserva las rutas de importación del handler, `frontend/adapter.py`, los nueve módulos de `backend/rendei/` y los tres JSON de `data/` (catálogo, plantillas y ejemplo de cheesecake). El catálogo se resuelve desde el archivo del módulo. No requiere instalar bibliotecas de ejecución. Al añadir módulos o datos, actualizar la lista explícita de archivos y las [pruebas del paquete](pruebas.md#fases-41-y-42).
+
+En desarrollo, dejar `VITE_API_BASE_URL` vacío y usar el [servidor local](../frontend/README.md), que conserva su ruta de simulación. El endpoint de salud pertenece al handler. Para una futura publicación, configurar en Vite la base HTTPS pública de la API sin `/api/simular` y recompilar. Nunca colocar credenciales en `VITE_*`.
+
+En producción, **API Gateway será responsable de CORS**. Configurar el origen autorizado de la interfaz, los métodos GET y POST, la cabecera Content-Type y las solicitudes previas OPTIONS. El handler no emite cabeceras CORS. Si API Gateway rechaza una solicitud antes de invocar la función, la respuesta puede diferir de la tabla.
 
 ## Flujo propuesto para AWS
 
