@@ -23,18 +23,18 @@ Se conserva el verde aprobado como referencia de marca. Los verdes más oscuros 
 
 ## 1. Inicio
 
-- **Crear mi proyecto** abre Tu idea con un proyecto vacío.
+- **Crear mi emprendimiento** abre Tu idea con la selección de plantilla. **Producto personalizado** comienza con una lista vacía.
 - **Probar el ejemplo** precarga los datos ficticios de Los Mochis, incluido el precio propio de la base, y abre Producto. Al volver a Tu idea se pueden editar los datos precargados.
 
 ## 2. Tu idea
 
-- Recoger una descripción breve, la localidad sin domicilio y el presupuesto de insumos y empaques. Pedir que se omitan nombres y datos de contacto.
+- Permitir editar nombre del producto, descripción y presupuesto. El nombre del emprendimiento y la ciudad o región son opcionales. Avisar antes de reemplazar una plantilla modificada y permitir cancelar.
 - Permitir revisar y editar las sugerencias de materiales. Aclarar que el trabajo, la energía y los gastos fijos se incorporan en Producción.
 - En el ejemplo aparecen Los Mochis, Sinaloa, $800 MXN y la idea de vender cheesecakes enteros con base de brownie, crema batida, fresas y chocolate.
 
 ## 3. Producto
 
-- Elegir categoría y plantilla. El catálogo debe poder incorporar corte y confección y artesanías además de repostería. La opción personalizada queda para después. Solo se pueden elegir plantillas disponibles.
+- Usar la categoría de Tu idea. Las plantillas incluyen cheesecake, vestido casual y vela aromática. El producto personalizado admite una variante libre.
 - Registrar por tamaño sus propias cantidades, piezas vendibles por lote y lotes previstos al mes. El ejemplo propone cuatro piezas enteras de 10 cm por lote y cinco lotes al mes, equivalentes a 20 piezas si se vende toda la producción.
 - Al cambiar el diámetro, pedir que se revisen las cantidades y se confirme el rendimiento. Los 10 cm son ilustrativos. El diámetro por sí solo no determina cuántas piezas ni porciones se obtienen. Admitir peso, volumen o talla cuando corresponda.
 
@@ -48,16 +48,20 @@ Se conserva el verde aprobado como referencia de marca. Los verdes más oscuros 
 
 ## 5. Producción
 
-- Editar horas activas, tarifa, energía y refrigeración por lote, gastos fijos mensuales, ventas previstas y margen deseado sobre ventas. Distinguir la producción prevista de las ventas que se asumen para el cálculo.
+- Editar horas, tarifa, electricidad, gas, agua, refrigeración, transporte y otros variables por lote. Separar los fijos mensuales. Elegir margen objetivo y modalidad de precio. En Producto se definen la capacidad y las ventas mensuales por separado.
 - Considerar disponibles el horno y la batidora del ejemplo. Al sumar $400 de materiales y empaque, dos horas a $80 y $40 de energía, mostrar $600 variables por lote, $150 por pieza y $10 adicionales por pieza por los $200 fijos a 20 ventas.
 
 ## 6. Resultados
+
+- Distinguir el precio aplicado y el sugerido. Al usar precio comercial, comparar proveedores al mismo precio y señalar pérdidas, margen insuficiente y ventas que exigen más lotes.
 
 - Identificar las ventas supuestas y el periodo mensual antes de impuestos. Desglosar por pieza $100 de materiales y empaque, $40 de trabajo, $10 de energía y $10 de fijos.
 - Mostrar costo completo de $160, precio sugerido de $200, margen del 20 %, ganancia de $40 por pieza a ese volumen y equilibrio de cuatro ventas al precio sugerido.
 - Para 20 ventas mostrar $4,000 de ingresos, $3,200 de costos y $800 de ganancia. Explicar pérdidas, márgenes indefinidos y situaciones sin equilibrio cuando correspondan.
 
 ## 7. Simulador
+
+- Permitir sustituir el precio comercial antes de aplicar el descuento y modificar las ventas proyectadas sin alterar el plan. Indicar los lotes adicionales necesarios cuando se rebase la capacidad.
 
 - Abrir con 0 % de descuento y las ventas del escenario original. La maqueta ilustra el paso de la demo al 10 % con 20 ventas. Permitir ajustar descuento y piezas vendidas sin sobrescribir el original. **Restablecer** debe recuperar el escenario de partida vigente.
 - Al 10 % y con 20 ventas, comparar las ganancias de $800 y $400. Mostrar el nuevo precio de $180, ingresos de $3,600 y margen del 11.11 %.

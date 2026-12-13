@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from .materials import Order
 from .models import ZERO, Costs, Product
+from .units import ceiling_ratio
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,7 @@ class Production:
     variable_per_piece: Decimal
     planned_monthly_units: int
     full_cost_per_piece: Decimal | None
+    additional_batches: int = 0
 
 
 def production_costs(order: Order, product: Product, costs: Costs) -> Production | None:
@@ -37,10 +39,13 @@ def production_costs(order: Order, product: Product, costs: Costs) -> Production
     variable = order.consumed + labor + overhead
     unit = variable / product.pieces_per_batch
     full = unit + costs.monthly_fixed / product.units_sold if product.units_sold else None
+    planned = product.pieces_per_batch * product.batches_per_month
+    excess = max(0, product.units_sold - planned)
     return Production(
         inputs=costs, materials_including_packaging=order.consumed,
         packaging_per_piece=packaging / product.pieces_per_batch, labor=labor,
         other_variable_costs=overhead, variable_per_batch=variable, variable_per_piece=unit,
-        planned_monthly_units=product.pieces_per_batch * product.batches_per_month,
+        planned_monthly_units=planned,
         full_cost_per_piece=full,
+        additional_batches=ceiling_ratio(Decimal(excess), Decimal(product.pieces_per_batch)),
     )

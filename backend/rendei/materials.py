@@ -61,7 +61,8 @@ def _line(material: Material, offer: Offer | None, product: Product) -> Line:
     unit = base_unit(material.unit)
     pieces = product.pieces_per_batch
     usage = convert(material.usage, material.unit, unit)
-    if material.packaging:
+    per_piece = material.packaging if material.per_piece is None else material.per_piece
+    if per_piece:
         usage *= pieces
     stock = convert(material.initial_stock, material.unit, unit)
     size = convert(offer.quantity, offer.unit, unit) if offer else None
@@ -172,7 +173,7 @@ def compare(project: Project) -> Comparison:
     """Misma receta y existencias para todos. Un pedido incierto impide declarar ganador."""
     orders = tuple(quote(project, supplier) for supplier in project.suppliers)
     totals = {o.supplier_id: o.total for o in orders if o.total is not None}
-    if len(totals) != len(orders):
+    if len(totals) != len(orders) or any(o.issues for o in orders):
         return Comparison(orders, (), {}, None)
     minimum = min(totals.values())
     extra = {key: value - minimum for key, value in totals.items()}

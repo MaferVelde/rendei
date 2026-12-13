@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "simulated": true,
+  "templates": {
+    "reposteria": {
+      "label": "Repostería",
+      "description": "Cheesecake con base de brownie, crema batida, fresas y chocolate.",
+      "example": "examples/cheesecake_brownie.json"
+    },
+    "corte_y_confeccion": {
+      "label": "Corte y confección",
+      "product": "Vestido casual",
+      "description": "Vestido de uso diario con cierre y etiqueta.",
+      "variant": "M",
+      "pieces": 1, "batches": 12, "budget": 900, "hours": 3, "wage": 80,
+      "energy": 12, "fixed": 300, "shipping": 45,
+      "materials": [
+        {"id":"tela","name":"Tela","usage":180,"unit":"cm","pack":1,"packUnit":"m","A":85,"B":80},
+        {"id":"hilo","name":"Hilo","usage":60,"unit":"m","pack":200,"packUnit":"m","A":32,"B":28},
+        {"id":"cierre","name":"Cierre","usage":1,"unit":"pieza","pack":1,"packUnit":"pieza","A":18,"B":15},
+        {"id":"entretela","name":"Entretela","usage":40,"unit":"cm","pack":1,"packUnit":"m","A":42,"B":39},
+        {"id":"etiqueta","name":"Etiqueta","usage":1,"unit":"pieza","pack":10,"packUnit":"pieza","perPiece":true,"A":35,"B":30},
+        {"id":"empaque","name":"Empaque","usage":1,"unit":"pieza","pack":10,"packUnit":"pieza","perPiece":true,"A":60,"B":55}
+      ]
+    },
+    "artesanias": {
+      "label": "Artesanías",
+      "product": "Vela aromática",
+      "description": "Vela de cera con fragancia en recipiente individual.",
+      "weight": 150,
+      "pieces": 6, "batches": 8, "budget": 1200, "hours": 2, "wage": 75,
+      "energy": 20, "fixed": 250, "shipping": 55,
+      "materials": [
+        {"id":"cera","name":"Cera","usage":900,"unit":"g","pack":1,"packUnit":"kg","A":165,"B":155},
+        {"id":"fragancia","name":"Fragancia","usage":45,"unit":"ml","pack":100,"packUnit":"ml","A":110,"B":95},
+        {"id":"mecha","name":"Mecha","usage":1,"unit":"pieza","pack":10,"packUnit":"pieza","perPiece":true,"A":28,"B":25},
+        {"id":"recipiente","name":"Recipiente","usage":1,"unit":"pieza","pack":6,"packUnit":"pieza","perPiece":true,"A":180,"B":165},
+        {"id":"etiqueta","name":"Etiqueta","usage":1,"unit":"pieza","pack":12,"packUnit":"pieza","perPiece":true,"A":36,"B":30},
+        {"id":"empaque","name":"Empaque","usage":1,"unit":"juego","pack":6,"packUnit":"juego","perPiece":true,"A":72,"B":60}
+      ]
+    },
+    "personalizado": {
+      "label": "Producto personalizado",
+      "product": "", "description": "", "variant": "",
+      "pieces": 1, "batches": 1, "budget": 0, "hours": 0, "wage": 0,
+      "energy": 0, "fixed": 0, "shipping": 0,
+      "materials": []
+    }
+  }
+}

@@ -1,8 +1,30 @@
 # Arquitectura prevista
 
-[Rendei](../README.md) está en fase de documentación. La única comprobación técnica previa reportada es una invocación local de Nova Lite por CLI. Quedan pendientes la implementación, los permisos del entorno de ejecución, la integración desde la web, las pruebas y la publicación. Esta propuesta no requiere guardar un historial de proyectos.
+## Implementación local de la fase 3.3
 
-## Flujo de cálculo
+[Rendei](../README.md) funciona con ocho vistas locales, un adaptador HTTP de desarrollo y el motor financiero Python. El despliegue, los permisos en la nube y la integración web de Bedrock siguen pendientes. La prueba previa por CLI fue independiente. La aplicación actual ofrece consejos por reglas.
+
+1. [El formulario](../frontend/src/validation.ts) conserva los textos de edición y detecta entradas vacías, incompletas e inválidas. [El hook de simulación](../frontend/src/hooks/useSimulation.ts) asigna una versión a cada edición, reintento o restablecimiento. Tras 160 ms sin cambios, envía solo formularios válidos. Cancela la solicitud anterior y descarta respuestas de versiones antiguas, incluidos sus errores.
+2. [Las plantillas de interfaz](../frontend/src/templates.ts) construyen un formulario independiente a partir del ejemplo y los [datos versionados](../data/templates_v1.json). El formulario controla las filas incluso sin resultados. Cada alta recibe un identificador estable y cada oferta se identifica por proveedor y material. Al eliminar una fila se descartan ambas ofertas. Cambiar de plantilla invalida la solicitud anterior. Durante la sincronización de otro proveedor se deshabilitan su presentación, precio y envío. Los resultados económicos requieren una respuesta de la versión actual y el rendimiento confirmado.
+3. [El cliente HTTP](../frontend/src/api/calculations.ts) usa el mismo origen por defecto o la base pública configurada en Vite. Valida el estado HTTP, el JSON, la envoltura de Simulation v1, el proveedor y los campos utilizados de ambos escenarios. Distingue valores nulos y cero. Ante errores presenta mensajes locales y ofrece reintento manual. El tiempo de espera predeterminado es de diez segundos.
+4. [El servidor de desarrollo](../frontend/local.py) sirve la compilación en la interfaz de bucle local, acepta JSON de menos de 32 KiB por `POST /api/simular` y traduce errores a respuestas HTTP. [El adaptador](../frontend/adapter.py) valida las entradas, adapta el proyecto y llama a `simulate` y `to_payload`. No depende del servidor ni modifica el proyecto base.
+
+### Entrada de la simulación
+
+El formulario anterior sigue siendo válido. Sin categoría ni lista de materiales se utiliza el ejemplo de repostería. Una lista vacía se edita en React y no se envía al motor. La descripción, el negocio y la ciudad se conservan en la interfaz.
+
+| Entrada de `POST /api/simular` | Uso |
+| --- | --- |
+| `category`, `product`, `size`, `weight`, `variant` | Plantilla y producto con diámetro en cm, peso en g, talla o variante. |
+| `materials` | Lista ordenada de identificadores únicos. Por cada identificador se envían `name_`, `use_`, `unit_`, `basis_` (`batch` o `piece`), `stock_` y `value_` seguidos del identificador. |
+| `pack_A_base`, `packUnit_A_base`, `price_A_base` | Ejemplo de presentación, unidad y precio por proveedor y material. El adaptador recupera las referencias por categoría e identificador. Un material nuevo carece de referencia. |
+| `energy`, `gas`, `water`, `refrigeration`, `transport`, `other`, `fixed` | Electricidad y otros variables por lote. Solo `fixed` es mensual. |
+| `sales`, `priceMode`, `commercial` | Ventas mensuales del plan, modalidad `suggested` o `commercial` y precio definido en esta última. |
+| `scenarioPrice`, `scenarioSales`, `discount` | Sustituciones opcionales y descuento del escenario. El motor conserva el original. |
+
+Una función Lambda futura podría reutilizar `adapt_form` y `evaluate` después de adaptar la recepción de eventos y la lectura del catálogo y las plantillas. Las fórmulas y la serialización financiera permanecen en el motor. No se ha desplegado esta integración.
+
+## Flujo propuesto para AWS
 
 | Paso | Componente previsto | Responsabilidad |
 | --- | --- | --- |
