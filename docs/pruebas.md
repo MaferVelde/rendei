@@ -1,5 +1,36 @@
 # Plan de pruebas
 
+## Fase 3.2 · estabilización local
+
+El 12 de diciembre de 2026 se verificó el frontend compilado contra el servidor local en Windows con Python 3.11.9, pytest 8.4.2, Node.js 26 y Chrome. Pasaron las 156 pruebas de Python (108 originales del motor y 48 del adaptador y de HTTP) y las 17 pruebas de integración en Chrome. TypeScript y la compilación de Vite finalizaron correctamente. Los recuentos de las suites son distintos de los 39 casos de aceptación, algunos de los cuales incluyen tareas de fases posteriores.
+
+Con las [dependencias locales](../frontend/README.md) preparadas, se pueden repetir ambas suites en PowerShell desde la raíz.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+Set-Location frontend
+npm.cmd run build
+npm.cmd test
+```
+
+| Regresión | Acción y resultado comprobado |
+| --- | --- |
+| P0.1 · proveedor | Retener la respuesta al pasar de A a B y de B a A. La edición de presentación, envío y precio queda bloqueada durante el cambio. Al editar la base de B a $215, A conserva $600 y B pasa de $620 a $605 con envío. |
+| P0.1 · orden de respuesta | Hacer varias ediciones seguidas y volver de B a A. Entregar la respuesta más antigua al final, incluso simulando un transporte que ignora la cancelación. Se conserva el último proveedor y el último precio. |
+| P0.2 · recuperación | Probar margen de 100 % y 105 %, rendimiento cero y cantidad negativa. Corregir o restablecer durante una solicitud. Los errores se limpian, la navegación vuelve a funcionar y el ejemplo restablecido usa A, cuatro piezas y descuento cero. |
+| P0.2 · reintento | Interrumpir la conexión o devolver HTTP 500. Los resultados previos se ocultan y el reintento recupera la edición sin recargar la página. También se puede cambiar de proveedor después del error. |
+| P0.3 · contrato | Simular cuerpo vacío, JSON inválido, versión o tipo incompatibles, otro proveedor, campos faltantes y tipos incorrectos. La interfaz sigue disponible. Los estados HTTP 400, 422, 429 y 500 y el tiempo agotado permiten reintentar sin exponer diagnósticos internos. |
+| M10, M12, M14 | Borrar precio, escribir cero, editar con coma decimal y cambiar presentación. Un signo aislado, una entrada incompleta o un formato mixto no activan la referencia ni envían solicitudes. |
+| C04, C07 | Con cero lotes y $200 fijos, el mes arroja una pérdida de $200. El precio queda sin definir y el descuento se desactiva. Los errores de campo se identifican individualmente. |
+| C01, S01, S03 | Verificar A con utilidad de $800, descuento de 10 % mediante teclado, utilidad de $400 y metas de 34 o 36 piezas. En B se comprueban consumo $412.25, inventario $207.75, variable por lote $612.25, costo completo $163.06, precio $203.83 y utilidad $815.31. |
+| V04, V05 | Localizar el campo con error por teclado. Comprobar el paso activo y la ausencia de desbordamiento horizontal del ejemplo en las ocho vistas, dos temas y anchos de 1440, 1280, 1024, 768, 390 y 360 px. |
+
+Las regresiones están en [test_adapter.py](../tests/test_adapter.py) y [simulation.test.mjs](../frontend/tests/simulation.test.mjs). Las comprobaciones de accesibilidad incluyen nombres, foco, asociación del error y teclado. Se usaron ventanas de Chrome con tamaños simulados. Quedan pendientes dispositivos físicos, lector de pantalla, pruebas contra AWS y la integración de consejos con IA.
+
+En verificaciones adicionales fuera de las suites se repitieron 20 entradas al simulador con uso inmediato del teclado. El control conservó el foco al alternar entre 0 % y 10 % de descuento. También se probó una compilación en memoria con el prefijo local `/prueba/` y un límite de 600 ms. Se retuvo la primera solicitud y se redirigió el reintento manual al servidor local.
+
+## Registro de referencia de la fase 2
+
 **Fase 2 · motor local.** El 12 de diciembre de 2026 se ejecutó la suite con Python 3.11.9 y pytest 8.4.2 en Windows. Pasaron 108 pruebas y fallaron 0. Algunas funciones se ejecutan con varias entradas y otras cubren validaciones adicionales. Este recuento es distinto de los 39 casos de aceptación. No se midió cobertura de líneas.
 
 | Alcance comprobado | Casos | Identificadores |

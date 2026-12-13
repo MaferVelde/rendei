@@ -1,8 +1,17 @@
 # Arquitectura prevista
 
-[Rendei](../README.md) está en fase de documentación. La única comprobación técnica previa reportada es una invocación local de Nova Lite por CLI. Quedan pendientes la implementación, los permisos del entorno de ejecución, la integración desde la web, las pruebas y la publicación. Esta propuesta no requiere guardar un historial de proyectos.
+## Implementación local de la fase 3.2
 
-## Flujo de cálculo
+[Rendei](../README.md) funciona con ocho vistas locales, un adaptador HTTP de desarrollo y el motor financiero Python. El despliegue, los permisos en la nube y la integración web de Bedrock siguen pendientes. La prueba previa por CLI fue independiente. La aplicación actual ofrece consejos por reglas.
+
+1. [El formulario](../frontend/src/validation.ts) conserva los textos de edición y detecta entradas vacías, incompletas e inválidas. [El hook de simulación](../frontend/src/hooks/useSimulation.ts) asigna una versión a cada edición, reintento o restablecimiento. Tras 160 ms sin cambios, envía solo formularios válidos. Cancela la solicitud anterior y descarta respuestas de versiones antiguas, incluidos sus errores.
+2. La selección vigente determina los identificadores de proveedor en las filas. El último catálogo válido permite seguir editando los campos. Durante la sincronización de otro proveedor se deshabilitan su presentación, precio y envío. Los resultados económicos requieren una respuesta de la versión actual y el rendimiento confirmado.
+3. [El cliente HTTP](../frontend/src/api/calculations.ts) usa el mismo origen por defecto o la base pública configurada en Vite. Valida el estado HTTP, el JSON, la envoltura de Simulation v1, el proveedor y los campos utilizados de ambos escenarios. Distingue valores nulos y cero. Ante errores presenta mensajes locales y ofrece reintento manual. El tiempo de espera predeterminado es de diez segundos.
+4. [El servidor de desarrollo](../frontend/local.py) sirve la compilación en la interfaz de bucle local, acepta JSON de menos de 32 KiB por `POST /api/simular` y traduce errores a respuestas HTTP. [El adaptador](../frontend/adapter.py) valida las entradas, adapta el proyecto y llama a `simulate` y `to_payload`. No depende del servidor ni modifica el proyecto base.
+
+Una función Lambda futura podría reutilizar `adapt_form` y `evaluate` después de adaptar la recepción de eventos y la lectura del catálogo. Las fórmulas y la serialización financiera permanecen en el motor. No se ha desplegado esta integración.
+
+## Flujo propuesto para AWS
 
 | Paso | Componente previsto | Responsabilidad |
 | --- | --- | --- |

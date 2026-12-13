@@ -8,14 +8,16 @@ Rendei ayudará a quienes venden productos por lote a decidir qué comprar, cuá
 
 ## Estado del proyecto
 
-La fase 2 incluye un [motor local en Python](backend/rendei/), un [catálogo simulado](data/catalog_v1.json), el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json) y pruebas automatizadas. El motor funciona sin red, credenciales ni dependencias externas. La interfaz, la API y el despliegue siguen pendientes. La prueba previa de Nova Lite por CLI fue independiente del motor.
+La fase 3.2 incorpora una [interfaz local de ocho vistas](frontend/README.md) con React, TypeScript y Vite. Un servidor de desarrollo conecta el [motor en Python](backend/rendei/), el [catálogo simulado](data/catalog_v1.json) y el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json). El motor funciona sin red, credenciales ni dependencias externas. La publicación en AWS y la integración web con Bedrock siguen pendientes. Los consejos actuales se basan en reglas.
 
 | Recurso | Estado |
 | --- | --- |
-| Ejecución local | Disponible con Python 3.11 desde la raíz del repositorio. |
+| Ejecución local | Motor con Python 3.11 e interfaz compilada con Node.js y npm. |
 | Demo | pendiente |
 | Video | pendiente |
-| Pruebas | Motor verificado con pytest. Interfaz e integración pendientes. |
+| Pruebas | Pytest para motor, adaptador y HTTP local. Chrome con Playwright para la interfaz. |
+
+Para recorrer la aplicación, sigue las [instrucciones del frontend](frontend/README.md). La configuración predeterminada usa `POST /api/simular` en el mismo origen. Se puede reintentar sin perder las ediciones o restablecer el ejemplo completo.
 
 ## Ejecutar el ejemplo y las pruebas
 
@@ -57,11 +59,11 @@ El ejemplo usa pesos mexicanos (MXN), inventario inicial cero y un presupuesto d
 
 Para ganar al menos $800 antes de impuestos se necesitarían **34 ventas** si la producción se ajusta por pieza, o **36 ventas** si se preparan y venden nueve lotes completos. Es una meta condicionada a los costos y a la capacidad de producción. La demanda se tendría que validar con pedidos.
 
-## Recorrido previsto
+## Recorrido local
 
 Inicio → Tu idea → Producto → Materiales → Producción → Resultados → Simulador → Consejos.
 
-La opción **Probar el ejemplo** llevará directamente al producto de repostería. Para reproducir la decisión, se podrá revisar el precio propio de la base, comprobar los costos, pasar del 0 % al 10 % de descuento y comparar los dos objetivos de ventas.
+La opción **Probar el ejemplo** lleva directamente al producto de repostería. Para reproducir la decisión, revisa el precio propio de la base, comprueba los costos, pasa del 0 % al 10 % de descuento y compara los dos objetivos de ventas.
 
 ## Arquitectura prevista
 
@@ -83,4 +85,4 @@ La interfaz en React, TypeScript y Vite se publicaría en AWS Amplify. Una HTTP 
 | [Arquitectura](docs/arquitectura.md) | Flujo previsto, seguridad, control de uso y respaldo por reglas. |
 | [Pruebas](docs/pruebas.md) | Trazabilidad de los 39 casos originales, resultados del motor y verificaciones pendientes. |
 
-Las pruebas locales contrastan estos importes con cálculos dinámicos. La navegación, los consejos y el funcionamiento en la nube se verificarán en fases posteriores.
+Las pruebas locales contrastan estos importes con cálculos dinámicos y verifican la recuperación de la interfaz. La producción sigue vinculada a las ventas. El precio comercial independiente, los materiales dinámicos y las pruebas en la nube quedan pendientes.

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Moon,
@@ -17,75 +17,13 @@ import "@fontsource-variable/manrope/index.css";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
 
-type Line = {
-  material: {
-    id: string;
-    name: string;
-    usage: string;
-    unit: string;
-    packaging: boolean;
-  };
-  offer: { unit: string; quantity: string; reference_price: string };
-  usage_per_piece: string;
-  consumed: string;
-  capacity: number;
-};
-type Order = {
-  capacity: number;
-  supplier_id: string;
-  total: string;
-  shipping: string;
-  consumed: string;
-  inventory_value: string;
-  shortfall: string;
-  cash_remaining: string;
-  lines: Line[];
-  limiting_ids: string[];
-};
-type Result = {
-  comparison: { orders: Order[] };
-  supplier_id: string;
-  production: {
-    planned_monthly_units: number;
-    variable_per_batch: string;
-    variable_per_piece: string;
-    full_cost_per_piece: string;
-    labor: string;
-    other_variable_costs: string;
-  };
-  monthly: {
-    sale_price: string;
-    profit: string;
-    break_even_units: number | null;
-    revenue: string;
-    monthly_cost: string;
-    actual_margin: string | null;
-    units_sold: number;
-  };
-};
-type Simulation = {
-  original: Result;
-  scenario: Result;
-  profit_change: string;
-  required_units: number | null;
-  required_units_full_batches: number | null;
-  required_batches: number | null;
-};
-type Form = Record<string, string>;
-const initial: Form = {
-  supplier: "A",
-  price_A_base: "240",
-  size: "10",
-  pieces: "4",
-  batches: "5",
-  budget: "800",
-  margin: "20",
-  discount: "0",
-  hours: "2",
-  wage: "80",
-  fixed: "200",
-  energy: "40",
-};
+import { MaterialRow } from "./components/MaterialRow";
+import { NumberField } from "./components/NumberField";
+import { cash, lots, pieces, sales } from "./format";
+import { useSimulation } from "./hooks/useSimulation";
+import { fieldPage } from "./validation";
+
+const initialIdea = "Cheesecake con base de brownie, crema batida, fresas y chocolate.";
 const names = [
   "Inicio",
   "Tu idea",
@@ -116,12 +54,6 @@ const next = [
   "Ver recomendaciones",
   "Volver al inicio",
 ];
-const cash = (s: string) =>
-  Number(s).toLocaleString("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    minimumFractionDigits: 2,
-  });
 function Logo() {
   return (
     <span className="logo">
@@ -137,94 +69,68 @@ function Logo() {
   );
 }
 function App() {
-  const [page, setPage] = useState(0),
-    [dark, setDark] = useState(localStorage.theme === "dark");
-  const [form, setForm] = useState(initial),
-    [result, setResult] = useState<Simulation>(),
-    [err, error] = useState(""),
-    [busy, setBusy] = useState(true);
-  const [idea, setIdea] = useState(
-    "Cheesecake con base de brownie, crema batida, fresas y chocolate.",
-  );
+  const [destination, navigate] = useState<{ page: number; field?: string }>({ page: 0 });
+  const page = destination.page;
+  const [dark, setDark] = useState(localStorage.theme === "dark");
+  const [idea, setIdea] = useState(initialIdea);
   const [confirmed, confirm] = useState(true);
-  function change(p: Form) {
-    setBusy(true);
-    error("");
-    setForm((f) => ({ ...f, ...p }));
+  const { form, orders, change, retry, reset, result, busy, error, errors, switching } =
+    useSimulation();
+  const firstError = Object.keys(errors)[0];
+  const order = orders.find(o => o.supplier_id === form.supplier);
+  const monthly = result?.original.monthly;
+  const sim = result?.scenario.monthly;
+  const production = result?.original.production;
+  const ready = confirmed && !!result;
+  const incomplete = ready && (!monthly || !production || !sim);
+  const noSales = monthly?.units_sold === 0;
+
+  function go(i: number, field?: string) {
+    navigate({ page: i, field });
   }
-  useEffect(() => {
-    const controller = new AbortController();
-    const t = setTimeout(async () => {
-      try {
-        const response = await fetch("/api/simular", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
-          signal: controller.signal,
-        });
-        const payload = await response.json();
-        if (!response.ok) throw Error(payload.error);
-        if (!controller.signal.aborted) setResult(payload.data);
-      } catch (e) {
-        if (!controller.signal.aborted)
-          error(
-            e instanceof Error &&
-              !(e instanceof SyntaxError || e instanceof TypeError)
-              ? e.message
-              : "No se pudo conectar al motor local. Revisa local.py.",
-          );
-      } finally {
-        if (!controller.signal.aborted) setBusy(false);
-      }
-    }, 160);
-    return () => {
-      controller.abort();
-      clearTimeout(t);
-    };
-  }, [form]);
-  function go(i: number) {
-    setPage(i);
-    window.scrollTo(0, 0);
-    setTimeout(
-      () => document.querySelector("h1")?.focus({ preventScroll: true }),
-      0,
-    );
+
+  // Mover el foco al montar el destino, antes de que se pueda editar el nuevo paso.
+  useLayoutEffect(() => {
+    const input = destination.field && document.getElementById("field-" + destination.field);
+    if (input) {
+      input.focus({ preventScroll: true });
+      input.scrollIntoView({ block: "center" });
+    } else {
+      window.scrollTo(0, 0);
+      document.querySelector("h1")?.focus({ preventScroll: true });
+    }
+  }, [destination]);
+
+  function showError() {
+    const supplier = /^(?:pack|price|ship)_([^_]+)/.exec(firstError)?.[1];
+    if (supplier && supplier !== form.supplier) change({ supplier });
+    go(fieldPage(firstError), firstError);
   }
+
+  function restoreExample() {
+    reset();
+    confirm(true);
+    setIdea(initialIdea);
+    go(2);
+  }
+
   function field(key: string, label: string, def = "", unit = "") {
     return (
-      <label>
-        <span>{label}</span>
-        <div className="input">
-          <input
-            aria-label={label}
-            type="number"
-            min="0"
-            step="any"
-            placeholder="—"
-            value={form[key] ?? def}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (key === "size" || key === "pieces") confirm(false);
-              change(
-                key.startsWith("pack_")
-                  ? { [key]: val, ["price_" + key.slice(5)]: "" }
-                  : { [key]: val },
-              );
-            }}
-          />
-          {unit}
-        </div>
-      </label>
+      <NumberField
+        name={key}
+        label={label}
+        unit={unit}
+        value={form[key] ?? def}
+        error={errors[key]}
+        disabled={key.startsWith("ship_") && switching}
+        onChange={value => {
+          if (key === "size" || key === "pieces") confirm(false);
+          change({ [key]: value });
+        }}
+      />
     );
   }
-  const base = result?.original,
-    monthly = base?.monthly,
-    production = base?.production;
-  const order = base?.comparison.orders.find(
-    (o) => o.supplier_id === base.supplier_id,
-  );
-  const sim = result?.scenario.monthly,
-    ready = !err && !busy && result && confirmed;
+
   const photo = (
     <div
       className="photo"
@@ -238,8 +144,11 @@ function App() {
       <b>{v}</b>
     </div>
   );
-  const invalid =
-    err || (!confirmed ? "Confirma el rendimiento en Producto." : "");
+  const status = error || (firstError && "Revisa los campos señalados.") ||
+    (busy && "Actualizando…") ||
+    (!confirmed && "Confirma el rendimiento en Producto.") ||
+    (incomplete && "Cálculo pendiente. Revisa los insumos, sus precios y el envío.") ||
+    "Repostería   /   Los Mochis, Sinaloa   /   MXN de prueba";
   return (
     <div className={dark ? "app dark" : "app"}>
       <header>
@@ -276,26 +185,20 @@ function App() {
           Paso {page + 1} de 8 · {names[page]}
         </div>
         {page > 0 && <h1 tabIndex={-1}>{titles[page]}</h1>}
-        {page > 0 && err && (
-          <button
-            className="light"
-            onClick={() => {
-              setForm({ ...initial });
-              setBusy(true);
-              confirm(true);
-              go(2);
-            }}
-          >
-            Recuperar ejemplo original
-          </button>
-        )}
         {page > 0 && (
-          <p role="status">
-            {invalid ||
-              (busy
-                ? "Actualizando…"
-                : "Repostería   /   Los Mochis, Sinaloa   /   MXN de prueba")}
-          </p>
+          <>
+            <p role="status" aria-atomic="true">{status}</p>
+            {(error || firstError || incomplete) && (
+              <div className="actions recovery">
+                {firstError && <button onClick={showError}>Ir al primer error</button>}
+                {error && <button onClick={retry}>Reintentar</button>}
+                {incomplete && page !== 3 && (
+                  <button onClick={() => go(3)}>Revisar materiales</button>
+                )}
+                <button className="light" onClick={restoreExample}>Restablecer ejemplo</button>
+              </div>
+            )}
+          </>
         )}
         {page === 0 && (
           <div className="hero">
@@ -316,18 +219,7 @@ function App() {
                 <button onClick={() => go(1)}>
                   Ajustar mi receta <ArrowRight />
                 </button>
-                <button
-                  className="light"
-                  onClick={() => {
-                    setForm({ ...initial });
-                    setBusy(true);
-                    confirm(true);
-                    setIdea(
-                      "Cheesecake con base de brownie, crema batida, fresas y chocolate.",
-                    );
-                    go(2);
-                  }}
-                >
+                <button className="light" onClick={restoreExample}>
                   Probar el ejemplo
                 </button>
               </div>
@@ -344,9 +236,10 @@ function App() {
         {page === 1 && (
           <div className="grid">
             <article>
-              <label>
+              <label htmlFor="recipe-notes">
                 Notas de tu receta
                 <textarea
+                  id="recipe-notes"
                   value={idea}
                   onChange={(e) => setIdea(e.target.value)}
                 />
@@ -378,7 +271,7 @@ function App() {
                 {field("batches", "Lotes al mes")}
               </div>
               {!confirmed && (
-                <button disabled={busy || !!err} onClick={() => confirm(true)}>
+                <button disabled={!result} onClick={() => confirm(true)}>
                   <Check />
                   Confirmar rendimiento
                 </button>
@@ -387,7 +280,7 @@ function App() {
             <aside>
               <CakeSlice />
               <h2>
-                {ready ? production?.planned_monthly_units : "—"} piezas al mes
+                {ready && production ? pieces(production.planned_monthly_units) : "—"} al mes
               </h2>
               <p>
                 Cambiar el diámetro no ajusta la receta automáticamente.
@@ -397,10 +290,10 @@ function App() {
             </aside>
           </div>
         )}
-        {page === 3 && order && base && (
+        {page === 3 && order && (
           <>
-            <div className="offers">
-              {base.comparison.orders.map((o) => (
+            <div className="offers" aria-busy={switching}>
+              {orders.map((o) => (
                 <button
                   key={o.supplier_id}
                   aria-pressed={form.supplier === o.supplier_id}
@@ -412,9 +305,9 @@ function App() {
                 </button>
               ))}
               {field(
-                "ship_" + order.supplier_id,
-                "Envío de " + order.supplier_id,
-                order.shipping,
+                "ship_" + form.supplier,
+                "Envío de " + form.supplier,
+                order.shipping ?? "",
                 "MXN",
               )}
             </div>
@@ -424,42 +317,24 @@ function App() {
                 para recuperar la referencia. Un cambio de paquete borra el
                 precio propio.
               </p>
-              {order.lines.map((l) => {
-                const m = l.material,
-                  k = order.supplier_id + "_" + m.id;
-                return (
-                  <section key={m.id}>
-                    <b>{m.name}</b>
-                    {field(
-                      "pack_" + k,
-                      "Paquete",
-                      l.offer.quantity,
-                      l.offer.unit,
-                    )}
-                    {field(
-                      "use_" + m.id,
-                      m.packaging ? "Por pieza" : "Por lote",
-                      m.usage,
-                      m.unit,
-                    )}
-                    <div>
-                      Estimado
-                      <b>{ready ? cash(l.offer.reference_price) : "—"}</b>
-                    </div>
-                    {field("price_" + k, "Mi precio")}
-                    <div>
-                      Consumo<b>{ready ? cash(l.consumed) : "—"}</b>
-                    </div>
-                  </section>
-                );
-              })}
+              {order.lines.map(line => (
+                <MaterialRow
+                  key={form.supplier + "_" + line.material.id}
+                  line={line}
+                  form={form}
+                  change={change}
+                  errors={errors}
+                  switching={switching}
+                  ready={ready}
+                />
+              ))}
               {ready && (
                 <>
                   <h3>Primer pedido de {cash(order.total)} con envío</h3>
                   <p>
                     Consumo {cash(order.consumed)} · Inventario{" "}
                     {cash(order.inventory_value)} ·{" "}
-                    {+order.shortfall
+                    {order.shortfall !== null && Number(order.shortfall) > 0
                       ? "Faltan " + cash(order.shortfall)
                       : "Disponible " + cash(order.cash_remaining)}
                   </p>
@@ -495,7 +370,7 @@ function App() {
           <div className="grid">
             <article>
               <h2>Tu mes en números</h2>
-              {value("Costo por pieza", cash(production.full_cost_per_piece))}
+              {value("Costo por pieza", noSales ? "Sin definir" : cash(production.full_cost_per_piece))}
               {value("Piezas vendidas", String(monthly.units_sold))}
               {value("Ingresos", cash(monthly.revenue))}
               {value("Costos", cash(monthly.monthly_cost))}
@@ -504,7 +379,7 @@ function App() {
             <aside>
               <ChartNoAxesCombined />
               <p>Precio sugerido por pieza</p>
-              <h2>{cash(monthly.sale_price)}</h2>
+              <h2>{monthly.sale_price === null ? "Sin definir" : cash(monthly.sale_price)}</h2>
               <p>
                 Margen{" "}
                 {monthly.actual_margin === null
@@ -513,8 +388,7 @@ function App() {
               </p>
               <p>
                 Equilibrio mensual ·{" "}
-                {monthly.break_even_units ?? "Sin meta alcanzable"}{" "}
-                {monthly.break_even_units !== null && "piezas"}
+                {monthly.break_even_units === null ? "Sin meta alcanzable" : pieces(monthly.break_even_units)}
               </p>
             </aside>
           </div>
@@ -524,7 +398,9 @@ function App() {
             <article>
               <h2>Descuento del {form.discount} %</h2>
               <input
+                id="field-discount"
                 aria-label="Descuento"
+                disabled={noSales || incomplete || Number(form.batches.replace(",", ".")) === 0}
                 type="range"
                 min="0"
                 max="50"
@@ -538,6 +414,7 @@ function App() {
                 <RotateCcw />
                 Restablecer
               </button>
+              {noSales && <p>Para simular un descuento se necesitan ventas.</p>}
               {ready &&
                 monthly &&
                 sim &&
@@ -570,7 +447,7 @@ function App() {
             {ready && sim && monthly && (
               <aside>
                 <p>Precio con descuento</p>
-                <h2>{cash(sim.sale_price)}</h2>
+                <h2>{sim.sale_price === null ? "Sin definir" : cash(sim.sale_price)}</h2>
                 {value(
                   "Margen",
                   sim.actual_margin === null
@@ -578,7 +455,7 @@ function App() {
                     : sim.actual_margin + " %",
                 )}
                 {value("Diferencia mensual", cash(result.profit_change))}
-                <p>Con las mismas {monthly.units_sold} ventas al mes.</p>
+                <p>Con {sales(monthly.units_sold)} al mes.</p>
               </aside>
             )}
           </div>
@@ -596,22 +473,25 @@ function App() {
                   : "Sin descuento"}
               </h2>
               <p>
-                {result.required_units === null
-                  ? "El precio no cubre la contribución necesaria. Prueba un descuento menor."
-                  : "Para alcanzar al menos " +
-                    cash(monthly.profit) +
-                    " al mes necesitas " +
-                    result.required_units +
-                    " ventas con producción ajustable, o " +
-                    result.required_units_full_batches +
-                    " piezas en " +
-                    result.required_batches +
-                    " lotes completos."}
+                {noSales
+                  ? "Sin ventas, los gastos fijos siguen a cargo del negocio."
+                  : result.required_units === null ||
+                      result.required_units_full_batches === null ||
+                      result.required_batches === null
+                    ? "El precio no cubre la contribución necesaria. Prueba un descuento menor."
+                    : "Para alcanzar al menos " +
+                      cash(monthly.profit) +
+                      " al mes necesitas " +
+                      sales(result.required_units) +
+                      " con producción ajustable, o " +
+                      pieces(result.required_units_full_batches) +
+                      " en " + lots(result.required_batches) +
+                      (result.required_batches === 1 ? " completo." : " completos.")}
               </p>
               {result.required_units_full_batches !== null &&
                 result.required_units_full_batches > monthly.units_sold && (
                   <p>
-                    Tu plan actual es de {monthly.units_sold} piezas. Confirma
+                    Tu plan actual es de {pieces(monthly.units_sold)}. Confirma
                     que puedes producir más y que hay pedidos antes de ofrecer
                     el descuento.
                   </p>
@@ -622,7 +502,7 @@ function App() {
               <Package />
               <h2>Primer pedido</h2>
               <p>
-                Alcanza para {order.capacity} piezas. El límite lo marca la
+                {order.capacity === null ? "Capacidad pendiente." : "Alcanza para " + pieces(order.capacity) + "."} El límite lo marca la
                 cantidad disponible de cada insumo.
               </p>
               <p>
@@ -642,7 +522,7 @@ function App() {
             </button>
             <button
               disabled={
-                !ready && page !== 7 && !(page === 1 && !confirmed && !err)
+                (!ready || incomplete) && page !== 7 && !(page === 1 && !confirmed && result)
               }
               onClick={() => go((page + 1) % 8)}
             >
@@ -650,6 +530,12 @@ function App() {
               <ArrowRight />
             </button>
           </div>
+        )}
+        {page > 0 && firstError && (
+          <button className="light" onClick={showError}>Localizar campo inválido</button>
+        )}
+        {page > 0 && !error && !firstError && !incomplete && (
+          <button className="reset-example" onClick={restoreExample}>Restablecer ejemplo</button>
         )}
         <footer>
           Rendei · Ejemplo con datos simulados · MXN · Importes antes de
