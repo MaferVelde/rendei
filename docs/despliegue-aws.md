@@ -22,8 +22,9 @@ Servicios de soporte:
 - Amazon CloudWatch: registros y observabilidad.
 - Catalogos JSON incluidos en el paquete Lambda.
 
-El frontend se encuentra validado localmente contra el backend AWS.
-El alojamiento mediante Amplify Hosting corresponde a la siguiente fase.
+El frontend está publicado en https://rendei.amplify.app. La fase 6.1 de S3
+solo se ha preparado en local. Los datos del artefacto siguiente corresponden
+al despliegue anterior.
 
 ## 3. AWS Lambda
 
@@ -49,7 +50,7 @@ SHA-256 Base64:
 
 tZ8r1wdiONngCFR76G4HBold05HY5Ys1OW8u9GoHR/c=
 
-La huella local coincide exactamente con la registrada por AWS.
+La huella coincidió con la registrada por AWS al validar ese despliegue.
 
 ## 4. Amazon API Gateway
 
@@ -188,10 +189,67 @@ Los datos corresponden a ejemplos simulados.
 - Los precios de referencia son simulados.
 - Advertencias menores de formularios pendientes de revision.
 - Origen de advertencia CSP pendiente de identificar.
-- Amplify Hosting, S3 y Bedrock pendientes de integracion.
+- Activación de S3 e integración de Bedrock pendientes.
 
-## 10. Siguiente fase
+## 10. Activación manual de S3
 
-Publicar el frontend mediante AWS Amplify Hosting,
-configurar su dominio en CORS y validar la aplicacion
-completa desde una URL publica.
+La propietaria debe realizar estos pasos en `us-east-2`. No se ha cargado ningún objeto ni cambiado el rol o la función en esta fase.
+
+1. Subir las copias originales de `data/catalog_v1.json` y `data/templates_v1.json` al bucket privado existente, con las claves indicadas abajo. Mantener bloqueo de acceso público, SSE-S3 y versionado.
+2. Agregar al rol de ejecución financiero únicamente `s3:GetObject` para `arn:aws:s3:::rendei-catalog-2e9af9624849/references/v1/catalog_v1.json`. Conservar los permisos de logs. No se requieren listado, escritura ni lectura de versiones. Reservar la lectura de `references/v1/templates_v1.json` para el futuro rol que la necesite.
+3. Conservar la versión anterior y desplegar el [ZIP actualizado](arquitectura.md#paquete-y-configuración) con el mismo handler y fuente local. El archivo de esta fase se llama `build/rendei-lambda-s3.zip` para conservar el ZIP anterior. Configurar en Lambda las variables de la tabla y activar `s3`. El SDK utiliza el rol de ejecución.
+
+| Variable | Valor para activar |
+| --- | --- |
+| `RENDEI_CATALOG_SOURCE` | `s3` (predeterminado `local`) |
+| `RENDEI_CATALOG_BUCKET` | `rendei-catalog-2e9af9624849` |
+| `RENDEI_CATALOG_KEY` | `references/v1/catalog_v1.json` |
+| `RENDEI_TEMPLATES_KEY` | `references/v1/templates_v1.json` (opcional, sin uso en la Lambda financiera) |
+
+4. Comprobar salud y los escenarios A y B del apartado 8. En un entorno nuevo, confirmar tras el primer POST que `reference_cached` indica `source=s3`, `validation=ok`, versión 1 y `fallback=null`. Un HTTP 200 también puede proceder del respaldo local.
+
+Para revertir, cambiar `RENDEI_CATALOG_SOURCE` a `local`, verificar las mismas simulaciones en un entorno nuevo y retirar el permiso S3 si deja de utilizarse. Si es necesario, restaurar la versión anterior de la función.
+
+
+## Validacion S3 en produccion y optimizacion de Lambda
+
+Fecha: 13 de diciembre de 2026 (hora de Mexico, UTC-7).
+
+### Integracion S3
+
+- Bucket privado en us-east-2.
+- Block Public Access completamente habilitado.
+- Cifrado SSE-S3 AES256 y versionado activo.
+- Catalogo y plantillas verificados mediante SHA-256.
+- Permiso IAM limitado a s3:GetObject sobre catalog_v1.json.
+- Lectura real desde S3 confirmada en CloudWatch.
+- Evento reference_cached: source=s3, validation=ok, version=1.
+- Fallback no utilizado durante la validacion exitosa.
+- Endpoint publico de salud: HTTP 200.
+- Escenarios financieros A y B: equivalencia completa.
+
+### Optimizacion de memoria
+
+| Indicador | 128 MB | 256 MB |
+|---|---:|---:|
+| Primera simulacion | 7202.90 ms | 3581.94 ms |
+| Simulacion posterior | 47.29 ms | 26.37 ms |
+| Memoria maxima utilizada | 91 MB | 91 MB |
+
+Configuracion final:
+- Memoria: 256 MB.
+- Timeout: 10 segundos.
+- Runtime: Python 3.11.
+- Fuente de catalogo: S3.
+- Respaldo local disponible.
+
+Reduccion observada del tiempo de la primera simulacion: 50.27%.
+
+Los resultados corresponden a una muestra reducida y no
+constituyen una prueba estadistica de rendimiento.
+
+El comportamiento de fallback fue probado mediante mocks.
+No se provoco una interrupcion deliberada de S3 en produccion.
+
+Suite Python local: 261 pruebas aprobadas.
+Regresion financiera con S3: aprobada.

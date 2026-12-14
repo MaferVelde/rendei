@@ -1,5 +1,16 @@
 # Plan de pruebas
 
+## Fase 6.1 · referencias privadas
+
+El 13 de diciembre de 2026 pasaron 141 pruebas focalizadas y las 261 de la suite completa en Python 3.11.9. Se ejecutaron desde la raíz con S3 simulado, sin credenciales, navegador ni compilación de React.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_references.py tests/test_catalog.py tests/test_adapter.py tests/test_lambda.py tests/test_lambda_package.py
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+[Las pruebas de referencias](../tests/test_references.py) cubren lectura local sin SDK, rutas explícitas, caché, configuración, límites, UTF-8, esquema, precisión, equivalencia y respaldo ante errores. El [ZIP extraído](../tests/test_lambda_package.py) conserva salud sin lecturas remotas y reproduce Simulation v1 en modo local, S3 simulado y timeout. Con precio de 200 MXN, A conserva costo unitario de 160 y utilidad mensual de 800 (400 con 10 % de descuento). B conserva utilidad mensual de 738.77. Quedan pendientes las [comprobaciones en AWS](despliegue-aws.md#10-activación-manual-de-s3).
+
 ## Fases 4.1 y 4.2
 
 El 13 de diciembre de 2026 pasaron las 219 pruebas de Python en Windows con Python 3.11.9. Se conservaron las 177 anteriores y se añadieron 40 del handler y dos del paquete. No se modificó el frontend ni se repitieron las pruebas de navegador.
@@ -15,7 +26,7 @@ Con el entorno de desarrollo preparado, ejecutar desde la raíz en PowerShell. L
 
 [Las pruebas del ZIP](../tests/test_lambda_package.py) generan archivos temporales con el [empaquetador](arquitectura.md#paquete-y-configuración), comparan los bytes de dos compilaciones y revisan la lista de archivos y su integridad. Un proceso Python con `-I -S -B` carga únicamente la biblioteca estándar y la extracción limpia desde otro directorio de trabajo. Ejecuta salud, la regresión del cheesecake con descuento y el precio comercial de $200 para ambos proveedores.
 
-Estas pruebas locales no verifican el runtime administrado de Linux, el arranque en frío, el enrutamiento y CORS reales de API Gateway, los permisos ni la entrega de registros a CloudWatch. La integración con S3 y Bedrock sigue pendiente.
+Estas pruebas locales no verifican el runtime administrado de Linux, el arranque en frío, el enrutamiento y CORS reales de API Gateway, los permisos ni la entrega de registros a CloudWatch.
 
 ## Fase 3.3 · personalización del MVP
 

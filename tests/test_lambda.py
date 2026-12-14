@@ -38,7 +38,7 @@ def invoke(request, status=200, context=None):
 
 
 def test_health_without_headers_body_or_calculation(monkeypatch, caplog):
-    monkeypatch.setattr(lambda_function, "evaluate", lambda _: pytest.fail("Cálculo inesperado"))
+    monkeypatch.setattr("frontend.adapter.evaluate", lambda _: pytest.fail("Cálculo inesperado"))
     request = event(method="GET", path="/api/health")
     del request["headers"], request["body"], request["isBase64Encoded"]
     assert invoke(request) == {"status": "ok"}
@@ -132,7 +132,7 @@ def test_errors_and_logs_are_sanitized(monkeypatch, caplog, exception, status, k
     def fail(_):
         raise exception("private diagnostic C:/hidden/path")
 
-    monkeypatch.setattr(lambda_function, "evaluate", fail)
+    monkeypatch.setattr("frontend.adapter.evaluate", fail)
     request = event('{"description":"personal","budget":987654}')
     request["headers"]["authorization"] = "never-log-this"
     payload = invoke(request, status, SimpleNamespace(aws_request_id="lambda-id"))

@@ -15,6 +15,7 @@ FILES = (
     "backend/rendei/models.py",
     "backend/rendei/production.py",
     "backend/rendei/profitability.py",
+    "backend/rendei/references.py",
     "backend/rendei/scenarios.py",
     "backend/rendei/serialization.py",
     "backend/rendei/units.py",
