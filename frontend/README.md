@@ -40,17 +40,17 @@ En la cabecera, abre **Mis emprendimientos**. Puedes conservar el formulario 15 
 
 La versión pública ya admite cuentas y proyectos. Para desarrollo sin AWS deja `VITE_AI_ENABLED=false`, `VITE_AUTH_ENABLED=false` y la base de API vacía. `npm.cmd run build` genera la interfaz local. `npm.cmd test` también compila en memoria una variante con autenticación e IA simuladas.
 
-Para publicar la fase 6.3 tras validar las rutas, conserva la configuración pública de la fase 6.2 y usa `VITE_AI_ENABLED=true` y `VITE_AI_TIMEOUT_MS=32000`. El tiempo de espera de cálculo sigue siendo independiente. Las variables de Vite se aplican al compilar.
+Para publicar la fase 6.4, actualiza primero la Lambda de IA y conserva la configuración de producción con `VITE_AI_ENABLED=true`, `VITE_AI_TIMEOUT_MS=32000` y `VITE_COGNITO_SIGNUP_ENABLED=false`. El tiempo de espera de cálculo sigue siendo independiente. Las variables de Vite se aplican al compilar.
 
 - En **Materiales**, solicita sugerencias y revisa el nombre y la unidad de cada fila. Tras agregarla, indica su consumo real. El equipo reutilizable solo se muestra como recordatorio.
-- **Estimar precios** trabaja con la presentación del proveedor seleccionado. Revisa la fuente y el rango de demostración. Puedes editar, aceptar como precio propio o descartar cada propuesta. Los precios que ya ingresaste permanecen intactos.
-- En **Consejos**, el asesor prioriza recomendaciones sobre métricas recalculadas. La comparación opcional mantiene fijos el precio de venta y el volumen. Los consejos por reglas siguen disponibles.
+- **Estimar precios** trabaja con la presentación del proveedor seleccionado. Las referencias exactas se resuelven sin IA ni cuota. Si hay equivalencias que revisar, la IA solo evalúa esas parejas. Los importes son siempre del catálogo simulado. Puedes editar, aceptar o descartar cada propuesta. Se conservan tus precios propios.
+- En **Consejos**, elige una variación hipotética del costo de compra (±10 % inicial). El motor proyecta la utilidad mensual al precio y volumen del plan original. Activa la comparación de referencias para ver también los rangos simulados de proveedores. Cambiar el porcentaje no consume cuota hasta pulsar **Consultar al asesor**.
 
 Evita datos personales en las descripciones. Solo una acción explícita solicita IA. Cambiar de entrada invalida la respuesta, aunque una solicitud ya reservada puede consumir cuota. Guardar el formulario conserva las ediciones aceptadas y las simulaciones financieras. El texto de las respuestas de IA no se persiste.
 
 ## Edición y recuperación
 
-- **Crear mi emprendimiento** permite elegir una plantilla o un producto personalizado sin materiales. Cambiar de categoría restablece el formulario y solicita confirmación si hay ediciones. El nombre del emprendimiento, la descripción y la región solo se envían al guardar un proyecto privado. La recarga conserva el tema y restablece el formulario.
+- **Crear mi emprendimiento** permite elegir una plantilla o un producto personalizado sin materiales. Cambiar de categoría restablece el formulario y solicita confirmación si hay ediciones. El nombre del emprendimiento y la región solo se envían al guardar un proyecto privado. La descripción también puede enviarse a Bedrock al sugerir materiales. La recarga conserva el tema y restablece el formulario.
 - Para agregar un insumo, escribe su nombre, selecciona la unidad de consumo y luego una unidad de compra compatible. Elige uso por lote o por pieza. Las existencias se expresan en la unidad de consumo y requieren el valor histórico total. Si falta, el cálculo queda pendiente.
 - Se admite punto o coma como separador decimal, sin agrupación de miles. Un precio propio vacío usa la referencia. El cero es gratuito. Un signo aislado, una fracción incompleta o un número inválido detienen la solicitud hasta corregir el campo.
 - Un cambio válido de presentación elimina el precio propio de esa oferta. Al cambiar de proveedor, espera a que terminen de actualizarse su presentación, precio y envío. La cantidad de uso pertenece a la receta compartida.

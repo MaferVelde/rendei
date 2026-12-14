@@ -136,6 +136,32 @@ export function Projects({ form, complete, dirty, restore }: Props) {
         <button className="light" aria-label="Cerrar ventana" onClick={() => dialog.current?.close()}><X /></button>
       </div>
       {session.message && <p role="alert">{session.message}</p>}
+      <details>
+        <summary>Privacidad, uso de IA y eliminación de datos</summary>
+        <p>Al guardar un proyecto se conservan su nombre, el formulario con tu producto, descripción,
+          materiales, costos y ventas, y los resultados de las simulaciones que guardes.
+          Puedes eliminar cada proyecto junto con sus simulaciones.</p>
+        <p>Al consultar un asistente, Amazon Bedrock puede recibir la categoría, el producto, su
+          descripción, nombres y unidades de insumos o métricas financieras del plan.
+          Evita datos personales innecesarios. Se registra el consumo de IA para controlar las cuotas.</p>
+        <p>Revisa las sugerencias antes de aplicarlas. Las respuestas no se guardan en tu proyecto.
+          Los precios de referencia son simulados y las proyecciones no garantizan ganancias.</p>
+        <p><strong>Responsable:</strong> Maria Fernanda Velderrain Parra.
+          Rendei es un prototipo educativo y tecnológico desarrollado
+          para el Hackathon AWS desde Cero 2026.</p>
+        <p><strong>Contacto y soporte:</strong>{" "}
+          <a href="mailto:mafervelde@gmail.com">mafervelde@gmail.com</a>.
+          Puedes solicitar acceso, corrección o eliminación de tus datos
+          mediante este correo.</p>
+        <p>Para solicitar la eliminación de tu cuenta, escribe preferentemente
+          desde el correo asociado a ella. Se verificará tu identidad antes
+          de procesar la solicitud. No compartas contraseñas ni códigos
+          de verificación.</p>
+        <p>La eliminación de cuenta se gestiona manualmente e incluye
+          los proyectos, simulaciones y datos personales asociados,
+          conforme al procedimiento de soporte. Las métricas agregadas
+          que no identifiquen al usuario podrán conservarse.</p>
+      </details>
       {draft && <article>
         <h3>Tu borrador temporal</h3>
         <p>Puedes retomar los datos que conservaste antes de iniciar sesión.</p>
@@ -211,8 +237,6 @@ export function Projects({ form, complete, dirty, restore }: Props) {
         {list?.nextCursor && <button className="light" disabled={busy}
           onClick={() => refresh(list.nextCursor!)}>Ver más proyectos</button>}
       </>}
-      <p className="hint">Al guardar, Rendei conserva tus datos financieros y consultas en tu cuenta.
-        Evita incluir datos personales. Puedes eliminar cada proyecto con sus consultas.</p>
     </dialog>
   </>;
 }

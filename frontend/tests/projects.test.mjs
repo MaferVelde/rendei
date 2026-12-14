@@ -66,7 +66,7 @@ async function fixture(t, options = {}) {
             json: { access_token: token, token_type: "Bearer", expires_in: 3600 } });
         }
         assert.ok(values.get("code_verifier"));
-        const payload = Buffer.from(JSON.stringify({ sub: "alice", iss: issuer, aud: client,
+        const payload = Buffer.from(JSON.stringify({ sub: options.subject ?? "alice", iss: issuer, aud: client,
           nonce: options.badNonce ? "bad" : nonce, exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url");
         return route.fulfill({ headers: { "Access-Control-Allow-Origin": new URL(base).origin },
           json: { access_token: token, id_token: "e30." + payload + ".test", token_type: "Bearer",
@@ -91,7 +91,8 @@ async function fixture(t, options = {}) {
       assert.match(body.requestId, /^[a-f0-9-]{36}$/);
       calls.push({ path, body });
       if (options.aiHold) await options.aiHold.promise;
-      if (options.aiFailure) return route.fulfill({ status: options.aiFailure, json: { error: token } });
+      if (options.aiFailure) return route.fulfill({ status: options.aiFailure, headers: options.aiHeaders,
+        json: { error: token, code: options.aiCode } });
       return route.fulfill({ json: { version: 1, operation: path.split("/").pop(),
         source: "bedrock", ...options.ai } });
     }
@@ -284,6 +285,9 @@ test("IA · solicitud única, alta revisada, equipo separado y vista móvil", as
   await button(p, "Agregar Harina integral").click();
   assert.equal(await p.locator(".items section").count(), before + 1);
   assert.equal(await p.getByLabel("Unidad de consumo de harina integral").inputValue(), "kg");
+  const id = (await p.locator('input[value="Harina integral"][name^="name_"]').getAttribute("name")).slice(5);
+  assert.equal(await p.locator("#field-use_" + id).inputValue(), "");
+  assert.equal(await p.locator("#field-price_A_" + id).inputValue(), "");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].path, "/api/ia/materiales");
   assert.equal(writes.length, 0);
@@ -299,6 +303,7 @@ test("IA · precios simulados, conservación, descarte y aceptación individual"
   await step(p, 4);
   await button(p, "Estimar precios de A").click();
   await panel(p).getByText(/Precio confirmado/).waitFor();
+  await panel(p).getByText(/Precios del catálogo · Equivalencias revisadas por IA/).waitFor();
   assert.equal(await p.locator("#field-price_A_base").inputValue(), "240");
   assert.equal(await p.locator("#field-price_A_mezcla").inputValue(), "");
   assert.equal(calls[0].body.items[0].confirmed, true);
@@ -312,8 +317,185 @@ test("IA · precios simulados, conservación, descarte y aceptación individual"
   assert.notEqual(calls[0].body.requestId, calls[1].body.requestId);
 });
 
-test("IA · cuotas, respaldo y asesor con cifras verificadas", async t => {
+test("IA · procedencia de las referencias sin inferencia y del respaldo", async t => {
+  const options = { ai: { source: "rules", data: { method: "Precios simulados", items: [] } } };
+  const { p } = await fixture(t, options);
+  await login(p);
+  await step(p, 4);
+  for (const [reason, label] of [
+    ["catalog", "Referencias del catálogo · Sin consumo de cuota de IA"],
+    ["no_candidates", "Sin referencias aplicables · Sin consumo de cuota de IA"],
+    ["invalid_output", "Respuesta de IA descartada · Respaldo por reglas"],
+  ]) {
+    options.ai.reason = reason;
+    await button(p, "Estimar precios de A").click();
+    await panel(p).getByText(label, { exact: true }).waitFor();
+  }
+});
+
+test("IA · cierre con solicitud pendiente y cambio de cuenta", async t => {
+  const options = { ai: { data: { summary: "Consulta privada de Alice", items: [], observations: [] } } };
+  const { p } = await fixture(t, options);
+  await login(p);
+  await step(p, 4);
+  await button(p, "Sugerir materiales").click();
+  await panel(p).getByText(options.ai.data.summary).waitFor();
+  assert.equal(await p.evaluate(() => JSON.stringify([sessionStorage, localStorage]).includes("privada de Alice")), false);
+  await p.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, init) => {
+      if (!String(url).includes("/api/ia/")) return original(url, init);
+      return new Promise(resolve => {
+        init.signal.addEventListener("abort", () => {
+          sessionStorage.setItem("test-aborted", "yes");
+          resolve(Response.json({ version: 1, source: "bedrock", operation: "materiales",
+            data: { summary: "Respuesta tardía", items: [], observations: [] } }));
+        });
+      });
+    };
+  });
+  await button(p, "Sugerir materiales").click();
+  await panel(p).getByText(/Preparando/).waitFor();
+  await open(p);
+  await button(p, "Cerrar sesión").click();
+  await p.locator(".signed").waitFor({ state: "detached" });
+  await p.waitForURL(base);
+  await step(p, 4);
+  await panel(p).getByText(/como invitado/).waitFor();
+  assert.equal(await p.evaluate(() => sessionStorage.getItem("test-aborted")), "yes");
+  options.subject = "bob";
+  await login(p);
+  await step(p, 4);
+  assert.doesNotMatch(await panel(p).innerText(), /Alice|tardía|Preparando/);
+  assert.equal(await panel(p).getByRole("alert").count(), 0);
+  assert.ok(await button(p, "Sugerir materiales").isEnabled());
+});
+
+test("IA · una nueva identidad no recupera la respuesta ni el error de la anterior", async t => {
+  const options = { ai: { data: { summary: "Solo Alice", items: [], observations: [] } } };
+  const { p } = await fixture(t, options);
+  await login(p);
+  for (const subject of ["bob", "carol"]) {
+    await step(p, 4);
+    await button(p, "Sugerir materiales").click();
+    if (options.aiFailure) await panel(p).getByRole("alert").waitFor();
+    else await panel(p).getByText("Solo Alice").waitFor();
+    await open(p);
+    const logout = p.waitForEvent("framenavigated", frame => frame.url() === base);
+    await button(p, "Cerrar sesión").click();
+    await logout;
+    await p.waitForURL(base);
+    await p.locator(".signed").waitFor({ state: "detached" });
+    options.subject = subject;
+    await login(p);
+    await step(p, 4);
+    assert.equal(await panel(p).locator(".ai-response, [role=alert], [role=status]").count(), 0);
+    options.aiFailure = 503;
+  }
+});
+
+test("IA · expiración descarta errores y respuestas tardías sin recargar la página", async t => {
+  const options = { aiFailure: 503 };
+  const { p } = await fixture(t, options);
+  await login(p);
+  await step(p, 4);
+  await button(p, "Sugerir materiales").click();
+  await panel(p).getByRole("alert").waitFor();
+  await p.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (url, init) => {
+      if (!String(url).includes("/api/ia/")) return original(url, init);
+      window.pendingSignal = init.signal;
+      return new Promise(resolve => {
+        window.deliver = () => resolve(Response.json({ version: 1, source: "bedrock", operation: "materiales",
+          data: { summary: "Respuesta tardía", items: [], observations: [] } }));
+      });
+    };
+  });
+  await button(p, "Sugerir materiales").click();
+  await panel(p).getByText(/Preparando/).waitFor();
+  options.failure = 401;
+  await open(p);
+  await p.locator(".signed").waitFor({ state: "detached" });
+  assert.ok(await p.evaluate(() => { window.deliver(); return window.pendingSignal.aborted; }));
+  await p.keyboard.press("Escape");
+  await step(p, 4);
+  await panel(p).getByText(/como invitado/).waitFor();
+  assert.doesNotMatch(await panel(p).innerText(), /tardía|Preparando|temporalmente/);
+});
+
+test("IA · aviso de privacidad disponible antes de crear cuenta", async t => {
+  const { p, calls } = await fixture(t);
+  await open(p);
+  await p.getByText(/Privacidad, uso de IA/).click();
+  const notice = await p.getByRole("dialog").innerText();
+  for (const term of ["Bedrock", "eliminar cada proyecto", "soporte", "datos personales",
+    "simulados", "no garantizan ganancias", "procedimiento de eliminación"])
+    assert.ok(notice.includes(term), term);
+  assert.ok(await button(p, "Crear cuenta").isVisible());
+  assert.equal(calls.length, 0);
+});
+
+test("IA · 429 sin código y límite de frecuencia de la API", async t => {
   const options = { aiFailure: 429 };
+  const { p, calls } = await fixture(t, options);
+  await login(p);
+  await step(p, 4);
+  await button(p, "Sugerir materiales").click();
+  await panel(p).getByText(/No se pudo confirmar/).waitFor();
+  options.aiHeaders = { "x-amzn-errortype": "TooManyRequestsException" };
+  await button(p, "Sugerir materiales").click();
+  await panel(p).getByText(/limitando la frecuencia/).waitFor();
+  assert.ok(!(await panel(p).innerText()).includes(token));
+  assert.equal(calls.length, 2);
+});
+
+test("IA · sensibilidad separada, pérdidas, base cero y pantalla pequeña", async t => {
+  const { p, calls } = await fixture(t, { ai: { data: { metrics: {}, recommendations: [],
+    ranges: { minimum: "80.00", base: "0.00", maximum: "0.00" },
+    sensitivity: { percent: 20,
+      favorable: { profit: "400.00", difference: "400.00", percentChange: null },
+      base: { profit: "0.00", difference: "0.00", percentChange: null },
+      adverse: { profit: "-400.00", difference: "-400.00", percentChange: null } },
+  } } });
+  await login(p);
+  await button(p, "Modo oscuro").click();
+  await step(p, 8);
+  await p.setViewportSize({ width: 360, height: 800 });
+  const variation = panel(p).getByLabel("Variación hipotética de costos");
+  assert.equal(await variation.inputValue(), "10");
+  await variation.selectOption("20");
+  await panel(p).getByRole("checkbox").check();
+  await button(p, "Consultar al asesor").click();
+  await panel(p).getByText(/Pérdida ·/).waitFor();
+  await panel(p).getByText(/según referencias de proveedores/).waitFor();
+  assert.equal(await panel(p).getByText(/Sin porcentaje con base cero/).count(), 3);
+  assert.equal(await p.locator(".dark .cost-track").count(), 3);
+  assert.ok(await panel(p).evaluate(el => el.scrollWidth <= el.clientWidth));
+  const chart = p.locator(".cost-chart");
+  const boxes = () => chart.locator(":scope > *").evaluateAll(nodes =>
+    nodes.map(n => n.getBoundingClientRect().toJSON()));
+  const mobile = await boxes();
+  assert.ok(mobile[2].bottom <= mobile[3].top && mobile[3].bottom <= mobile[4].top);
+  await p.setViewportSize({ width: 1366, height: 850 });
+  for (const mode of ["oscuro", "claro"]) {
+    if (mode === "claro") await button(p, "Modo claro").click();
+    const [title, detail, ...rows] = await boxes();
+    assert.equal(title.width, detail.width);
+    assert.ok(title.bottom <= detail.top && detail.bottom <= rows[0].top);
+    assert.equal(rows.length, 3);
+    assert.ok(rows.every(r => r.top === rows[0].top && r.width > 250));
+    assert.ok(rows[0].right < rows[1].left && rows[1].right < rows[2].left);
+    assert.ok(Math.abs(title.width - (rows[2].right - rows[0].left)) < 1);
+  }
+  assert.equal(calls[0].body.costVariationPct, 20);
+  await variation.selectOption("10");
+  assert.equal(await p.locator(".cost-chart").count(), 0);
+  assert.equal(calls.length, 1);
+});
+
+test("IA · cuotas, respaldo y asesor con cifras verificadas", async t => {
+  const options = { aiFailure: 429, aiCode: "ai_quota_exceeded" };
   const { p, calls } = await fixture(t, options);
   await login(p);
   await step(p, 8);

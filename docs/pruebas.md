@@ -1,5 +1,49 @@
 # Plan de pruebas
 
+## Fase 6.4.2 · precios y rentabilidad
+
+El 14 de diciembre de 2026 se ejecutaron 146 pruebas focalizadas de IA. La ejecución final completa de Python pasó 431 de 431 en 5.47 s. Chrome pasó 41 de 41 en 117.37 s. TypeScript y Vite compilaron con avisos sobre directivas de `lucide-react`. Todos los servicios externos se simularon.
+
+- Las 18 presentaciones exactas se comprobaron individualmente sin crear un cliente de Bedrock ni reservar. Se probaron equivalencias, incompatibilidades, pares parcialmente válidos, precios propios, abstención, rechazos y datos privados. El asesor conserva cifras y recomendaciones verificadas incluso con JSON inválido. El ejemplo de sensibilidad mantiene 1000, 800 y 600 MXN para ±10 %.
+- Chrome verificó los mensajes de procedencia, las filas completas de título y explicación, tres escenarios alineados a 1366 px en ambos temas y la disposición apilada a 360 px en modo oscuro.
+- La [actualización manual](despliegue-aws.md#fase-64--actualizar-solo-el-código-de-ia) usa `build/rendei-lambda-ai-v4.zip`, reproducido byte por byte con 22 archivos y 39 147 bytes. SHA-256 `CD3221097937BF5721450712E2ACC6C9DEACA90A75F65C07AF3014D579E5E46C`. Frente a v3 cambian únicamente `backend/assistants.py` y `backend/bedrock.py`.
+
+### Diagnóstico sintético de Nova Lite
+
+Los registros de v3 indican `invalid_selection` en precios e `invalid_json` en consejo. Sin las respuestas originales no se conoce la causa específica de cada rechazo. Las solicitudes siguientes prueban el contrato v4. No reconstruyen esas inferencias.
+
+Desde la raíz, en PowerShell, el [generador local](../scripts/ai_diagnostic.py) usa los catálogos del repositorio y los mismos parámetros de Converse que la Lambda. No utiliza credenciales, reservas ni red. El ejemplo de precios incluye una coincidencia exacta y dos equivalencias. Solo las últimas llegan al modelo.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.ai_diagnostic precios
+.\.venv\Scripts\python.exe -m scripts.ai_diagnostic consejo
+```
+
+**Paso opcional para la responsable en AWS.** Cada ejecución del comando siguiente invoca Nova Lite directamente y puede generar costos fuera de los contadores de la aplicación. Solo usar datos sintéticos. Para probar las reservas e idempotencia, usar las rutas autenticadas de Rendei. Elegir una operación por vez, `precios` o `consejo`. Este paso no se ejecutó durante el desarrollo local.
+
+```powershell
+$op = "precios"
+aws bedrock-runtime converse --region us-east-2 --cli-input-json "file://build/ai-v4-$op-request.json" --output json --no-cli-pager |
+    Set-Content -Encoding utf8 -LiteralPath "build/ai-v4-$op-response.json"
+```
+
+Para reproducir localmente una salida completa de Converse con la misma operación y versión del código, ejecutar la línea que corresponda. No editar el texto generado. El informe solo incluye metadatos seguros. El código de salida es 0 para validación completa o parcial y 1 para rechazo. Mantener las capturas en `build`, fuera de Git.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.ai_diagnostic precios --response build/ai-v4-precios-response.json
+.\.venv\Scripts\python.exe -m scripts.ai_diagnostic consejo --response build/ai-v4-consejo-response.json
+```
+
+## Fase 6.4 · estabilización de IA
+
+El 14 de diciembre de 2026 pasaron 391 pruebas Python en 5.11 s en una sola ejecución completa. TypeScript y Vite terminaron correctamente, con avisos de directivas de `lucide-react`. La primera ejecución de Chrome detectó que la prueba nueva intentaba usar la navegación de escritorio oculta en móvil. Tras abrir Consejos antes de cambiar el ancho y ampliar la prueba de cambio de identidad, la ejecución final pasó 40 de 40 en 117.90 s. Servicios AWS simulados.
+
+- Se procesaron localmente la solicitud y respuesta originales de `build/ai-diagnostic-*.json`. Antes, `JSONDecodeError` al comienzo del texto. Después, 442 tokens de entrada y 79 de salida leídos de la captura, ocho sugerencias y tres observaciones validadas. Solo se diagnosticó uno de los cinco rechazos. La [fixture sanitizada](../tests/fixtures/nova_materials.json) permite probar ambas etapas sin archivos privados.
+- [Pruebas de IA](../tests/test_ai.py) con JSON puro, bloques completos, formatos rechazados, motivos acotados, esquemas, deduplicación, herramientas, referencias, cuotas e idempotencia. Los casos de materiales incluyen cheesecake, vestido, velas, cerámica y cuaderno. La equivalencia de cremallera con cierre se valida contra el catálogo. La arcilla sin evidencia queda pendiente.
+- En el ejemplo de cheesecake de A con precio propio de 240 MXN por kg de base, el plan vende 20 piezas a 200 MXN. Las referencias producen 880, 800 y 800 MXN de utilidad mensual. La sensibilidad de ±10 % produce 1000, 800 y 600 MXN. Se cubren pérdidas, utilidad nula e inventario histórico completo y parcial.
+- [Chrome](../frontend/tests/projects.test.mjs) cubre cancelación, expiración, respuesta tardía, cuentas distintas, ausencia de persistencia de las respuestas, avisos de privacidad, tres variantes de 429 y sensibilidad a 360 px en modo oscuro.
+- El paquete histórico `build/rendei-lambda-ai-v2.zip` contiene 22 archivos y 38 327 bytes. SHA-256 `3494EB619DBA67FB2E3ED091504E5835F7CAD553BC9EAE1AC958AD68AD321AF6`. Se verificaron los hashes de los cinco ZIP anteriores.
+
 ## Fase 6.3 · asistentes y cuotas
 
 El 14 de diciembre de 2026 pasaron las 327 pruebas Python en una sola ejecución completa (4.57 s) y las 34 pruebas de Chrome (116.05 s). Se añadieron 42 casos Python y cuatro de navegador. TypeScript y el build de Vite terminaron correctamente, con los avisos de directivas de lucide-react. Los servicios de AWS se simularon.
@@ -12,14 +56,14 @@ npm.cmd test
 Set-Location ..
 .\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe scripts/package_lambda.py --ai
-Get-FileHash build/rendei-lambda-ai.zip -Algorithm SHA256
+Get-FileHash build/rendei-lambda-ai-v4.zip -Algorithm SHA256
 ```
 
 - [Backend](../tests/test_ai.py) cubre identidad, entradas, reserva previa, repeticiones concurrentes, expiración, cuotas, fallos, validación de Converse, instrucciones dentro de los datos, cuatro categorías, compatibilidad de unidades, precios pendientes y propios, origen de las 18 referencias y recálculo financiero. Se comprobaron los resultados de A y B y la comparación de rangos.
 - [Chrome](../frontend/tests/projects.test.mjs) comprueba acceso de invitado, autenticación simulada, acciones explícitas, bloqueo durante consultas, revisión y alta individual en móvil, herramientas separadas, precios, cuota y respaldo. La [regresión de plantillas](../frontend/tests/simulation.test.mjs) cambia el presupuesto para generar una petición, ya que editar textos descriptivos no recalcula.
 - ZIP reproducible, importado desde una extracción limpia sin SDK. El artefacto generado tiene 22 archivos y 36 071 bytes. SHA-256 `769C7F369174F6700CC254CDE0F05DAB11EFDD23F621B92E2E5DA086FCC6004B`.
 
-Pendientes la inferencia y calidad de Nova Lite, permisos, cuotas, idempotencia y latencia reales de DynamoDB, precio v1 en S3 y las [rutas privadas en AWS](despliegue-aws.md#fase-63--asistentes). Las pruebas de esta fase no demuestran la causa de los fallos de red observados en producción.
+Después de esta fase el responsable confirmó inferencias de Nova Lite, reservas en DynamoDB y recuperación de referencias desde S3. La comprobación local de 6.4 no mide latencia ni confirma todos los controles de consumo en producción.
 
 ## Fase 6.2 · cuentas, proyectos y reservas
 

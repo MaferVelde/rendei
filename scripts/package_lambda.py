@@ -35,7 +35,7 @@ AI_FILES = (
     *PROJECT_FILES, "backend/ai_lambda.py", "backend/ai_usage.py", "backend/assistants.py",
     "backend/bedrock.py", "data/price_references_v1.json",
 )
-AI_OUTPUT = ROOT / "build" / "rendei-lambda-ai.zip"
+AI_OUTPUT = ROOT / "build" / "rendei-lambda-ai-v4.zip"
 
 
 def build_package(output: Path = OUTPUT, *, files=FILES) -> Path:

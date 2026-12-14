@@ -3,6 +3,8 @@ import { materialIds } from "../templates";
 import type { Form } from "../types";
 
 export type Operation = "materiales" | "precios" | "consejo";
+type Scenario = { profit: string; difference: string; percentChange: string | null };
+export type Sensitivity = { percent: number; favorable: Scenario; base: Scenario; adverse: Scenario };
 export type Material = { name: string; type: "principal" | "consumible" | "empaque" | "herramienta";
   unit: string; reason: string; requiresReview: true };
 export type Price = { index: number; origin: "confirmed" | "simulated" | "pending";
@@ -12,7 +14,7 @@ export type Answer = { version: 1; source: "rules" | "bedrock"; reason?: string 
   { operation: "materiales"; data: { summary: string; items: Material[]; observations: string[] } }
   | { operation: "precios"; data: { items: Price[]; method: string; uncertainty: string } }
   | { operation: "consejo"; data: { metrics: Record<string, string | number | null>;
-    recommendations: { metric: string; text: string }[];
+    recommendations: { metric: string; text: string }[]; sensitivity?: Sensitivity | null;
     ranges: { minimum: string; base: string; maximum: string } | null } }
 );
 
@@ -24,12 +26,31 @@ const messages: Record<number, string> = {
   403: "Tu cuenta no tiene permiso para usar los asistentes.",
   409: "Esta solicitud ya se procesó o está en curso.",
   422: "Revisa el producto, los nombres, las unidades y las cantidades antes de consultar.",
-  429: "Se agotó una cuota de IA. Puedes seguir calculando sin el asistente.",
 };
 
-function inputs(operation: Operation, form: Form, compareRanges: boolean) {
+async function limitMessage(response: Response) {
+  const body = await response.json().catch(() => null);
+  if (body?.code === "ai_quota_exceeded")
+    return "Se agotó una cuota de IA. Puedes seguir calculando sin el asistente.";
+  const codes = [response.headers.get("x-amzn-errortype"), body?.__type, body?.code];
+  if (codes.some(code => typeof code === "string" &&
+    /^(TooManyRequestsException|ThrottlingException)$/.test(code.split(":")[0])))
+    return "La API está limitando la frecuencia de solicitudes. Espera antes de volver a consultar.";
+  return "Límite temporal de solicitudes. No se pudo confirmar si se agotó tu cuota.";
+}
+
+function validSensitivity(data: Sensitivity | null | undefined, requested: number) {
+  if (data == null) return true;
+  const decimal = (value: unknown) => typeof value === "string" && /^-?\d+\.\d{2}$/.test(value)
+    && Number.isFinite(Number(value));
+  return data.percent === requested && [data.base, data.adverse, data.favorable].every(row =>
+    row && decimal(row.profit) && decimal(row.difference) &&
+    (row.percentChange === null || decimal(row.percentChange)));
+}
+
+function inputs(operation: Operation, form: Form, compareRanges: boolean, costVariationPct: number) {
   const ids = materialIds(form);
-  if (operation === "consejo") return { formData: financialInputs(form), compareRanges };
+  if (operation === "consejo") return { formData: financialInputs(form), compareRanges, costVariationPct };
   if (operation === "materiales") return {
     category: form.category, product: form.product, description: form.description,
     materials: ids.map(id => form["name_" + id]),
@@ -41,7 +62,7 @@ function inputs(operation: Operation, form: Form, compareRanges: boolean) {
   }) };
 }
 
-export async function ask(operation: Operation, form: Form, compareRanges: boolean, token: string,
+export async function ask(operation: Operation, form: Form, compareRanges: boolean, costVariationPct: number, token: string,
   signal: AbortSignal, expire: () => void): Promise<Answer> {
   if (base && base !== "https://3qdhst1j06.execute-api.us-east-2.amazonaws.com")
     throw Error("La dirección del servicio privado no está autorizada.");
@@ -50,16 +71,18 @@ export async function ask(operation: Operation, form: Form, compareRanges: boole
   const response = await fetch(base + "/api/ia/" + operation, {
     method: "POST", credentials: "omit", redirect: "error", cache: "no-store",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-    body: JSON.stringify({ requestId: crypto.randomUUID(), ...inputs(operation, form, compareRanges) }),
+    body: JSON.stringify({ requestId: crypto.randomUUID(), ...inputs(operation, form, compareRanges, costVariationPct) }),
     signal: AbortSignal.any([signal, cutoff]),
   }).catch(() => null);
   if (response?.status === 401 && !signal.aborted) expire();
+  if (response?.status === 429) throw Error(await limitMessage(response));
   if (!response?.ok) throw Error(messages[response?.status ?? 0] ??
     "Servicio temporalmente no disponible. La solicitud podría haber consumido cuota.");
   const result = await response.json().catch(() => null);
   if (result?.version !== 1 || result.operation !== operation || !["rules", "bedrock"].includes(result.source)
     || !result.data || (operation === "consejo"
       ? !result.data.metrics || !Array.isArray(result.data.recommendations)
+        || !validSensitivity(result.data.sensitivity, costVariationPct)
       : !Array.isArray(result.data.items)))
     throw Error("No se pudo verificar la respuesta del asistente.");
   return result;

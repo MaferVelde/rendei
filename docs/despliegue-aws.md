@@ -372,11 +372,11 @@ Los rechazos se confirmaron mediante CloudWatch.
 
 ## Fase 6.3 · asistentes
 
-Implementación local aún sin desplegar. La fase 6.2 sigue publicada. No reemplazar las funciones financiera o de proyectos. El rol de IA no necesita acceso a proyectos. Ver [contratos y reservas](arquitectura.md#asistentes-privados-de-la-fase-63).
+El responsable confirmó el despliegue de esta fase, la activación de Nova Lite y las reservas reales en DynamoDB. Las instrucciones de preparación inicial se conservan como referencia histórica. Para actualizar la función existente, ir a la [fase 6.4](#fase-64--actualizar-solo-el-código-de-ia). Ver [contratos y reservas](arquitectura.md#asistentes-privados-de-la-fase-63).
 
 ### Preparación manual
 
-1. Desde la raíz ejecutar `.\.venv\Scripts\python.exe scripts/package_lambda.py --ai`. Comprobar `Get-FileHash build/rendei-lambda-ai.zip -Algorithm SHA256`. Conservar la compilación de Amplify de la fase 6.2.
+1. El paquete inicial era `build/rendei-lambda-ai.zip`. Conservarlo junto con v2 y v3. La opción `--ai` ahora genera el paquete v4 por separado.
 2. Subir `data/price_references_v1.json` a la clave indicada abajo, con acceso privado y versionado. Mantener el catálogo y las plantillas originales. Verificar TTL en `expiresAt` de la tabla de uso.
 3. Crear el grupo de registros y un rol exclusivo para `rendei-ai-engine`. Usar Python 3.11, handler `backend.ai_lambda.lambda_handler`, 256 MB iniciales y 27 s de timeout. Configurar la integración HTTP API en 29 s y React en 32 s. Revisar duración y consumo antes de abrir el acceso.
 
@@ -413,3 +413,135 @@ RENDEI_AI_TOTAL=1000
 - Activar `RENDEI_BEDROCK_ENABLED=true` con cuentas administradas. Inferencia directa en Ohio con temperatura 0.1, límite de 600 a 800 tokens de salida, conexión 1 s y lectura 13 s. Comprobar fuente bedrock, coincidencia con las métricas, repetición del mismo UUID (409), contadores y TTL. El HTTP 200 por sí solo puede indicar reglas. Verificar cuota con un límite temporal de cero. No activar registro de prompts ni cuerpos.
 - Publicar desde React con la configuración vigente de Cognito, `VITE_AI_ENABLED=true` y `VITE_AI_TIMEOUT_MS=32000` después de `npm.cmd run build`. Mantener el autorregistro desactivado. Acotar el ritmo por ruta y vigilar transacciones fallidas en la tabla de 20 RRU/s y 20 WRU/s. Revisar tokens, errores y gasto contra el presupuesto mensual de 10 USD. Ni la alerta ni las cuotas garantizan un tope monetario.
 - Para detener el consumo fijar primero `RENDEI_BEDROCK_ENABLED=false`. Desactivar `VITE_AI_ENABLED` y recompilar o restaurar el ZIP de Amplify anterior. Retirar solo las tres rutas y los permisos nuevos si procede. Conservar los contadores y la persistencia financiera.
+
+## Fase 6.4 · actualizar solo el código de IA
+
+Actualización de v3 a v4 pendiente. La preparación local no interactúa con AWS.
+
+1. Conservar v3, la versión activa de la función y la compilación web publicada. Desde la raíz generar el paquete con `.\.venv\Scripts\python.exe scripts/package_lambda.py --ai`. Contrastar `Get-FileHash build/rendei-lambda-ai-v4.zip -Algorithm SHA256` con el [registro de pruebas](pruebas.md).
+2. En la consola Lambda de Ohio (`us-east-2`) abrir exclusivamente `rendei-ai-engine`. En **Código**, usar **Cargar desde** y elegir el archivo ZIP v4. Guardar y esperar que termine la actualización. Si la integración usa un alias, aplicar el flujo de versiones existente para dirigir ese alias a la nueva versión validada.
+3. Verificar que el handler siga siendo `backend.ai_lambda.lambda_handler`. Conservar runtime, memoria, tiempos, variables y rol actuales. No copiar la configuración inicial de la fase anterior. No cambiar las demás funciones, permisos, rutas, Cognito, objetos S3 ni tablas.
+4. Con una cuenta administrada, probar primero el ejemplo con nombres exactos. Comprobar `reason=catalog`, `validation=deterministic` y contadores sin cambios. Probar después «Cremallera» en piezas y consultar el asesor. Verificar una reserva por inferencia y distinguir `ok`, `partial` y `rejected`. Un 200 también puede contener respaldo por reglas. No activar registros de cuerpos. Validar duplicados y límites individuales y globales antes de abrir el registro.
+5. La interfaz nueva requiere publicación web separada para mostrar la procedencia y la nueva distribución de sensibilidad. Compilar después de actualizar Lambda con la configuración de producción existente y `VITE_COGNITO_SIGNUP_ENABLED=false`. La compilación local predeterminada sirve para pruebas.
+
+**Reversión.** Restaurar la compilación web anterior si corresponde y cargar en la misma función `build/rendei-lambda-ai-v3.zip` o recuperar la versión previamente activa. Mantener variables, permisos, cuotas y reservas.
+
+### Consumo y calidad en v4
+
+Se mantienen Nova Lite, 16 KiB de contexto y 700 tokens de salida por defecto (600 a 800 admitidos). Las capturas operativas de precios y consejo indican 44 y 106 tokens de salida. No demuestran truncamiento ni justifican cambiar el modelo. Se aclararon las instrucciones y se conservaron las restricciones de JSON y seguridad. Medir selecciones correctas, descartes, latencia y costo con ejemplos equivalentes antes de considerar 1500 tokens o cambiar de modelo. El límite de créditos comunicado de 180 USD no cambia automáticamente los controles.
+
+Posibles valores futuros para evaluación manual, sin aplicar en v4.
+
+| Variable | Valor propuesto |
+| --- | ---: |
+| RENDEI_AI_MATERIALES | 20 |
+| RENDEI_AI_PRECIOS | 30 |
+| RENDEI_AI_CONSEJO | 20 |
+| RENDEI_AI_DAILY | 500 |
+| RENDEI_AI_TOTAL | 5000 |
+
+**Segundo intento diferido.** La reserva actual bloquea el mismo UUID durante 24 horas. Otro UUID independiente perdería la vinculación con el original. Además, dos tiempos máximos de lectura de 13 s más conexión, reservas y respuesta agotan el margen de los 27 s de Lambda previstos. Se mantiene un intento sin reintentos del SDK.
+
+Una versión futura requeriría una segunda transacción condicionada a la reserva original, misma identidad, operación y huella, con marca única de segundo intento y actualización atómica de los tres contadores. Solo se consideraría tras rechazo total del primer resultado, nunca ante éxito parcial, abstención válida, cuota agotada, estado incierto o error de red. Comprobar tiempo restante antes de reservar y de invocar, acotar los tiempos de red y reservar margen para responder. Máximo dos inferencias sin bucles. Si falla la segunda, devolver reglas. Probar concurrencia, duplicados, agotamiento y tiempos antes de habilitarlo.
+
+**Antes del autorregistro.** Publicar la identidad del responsable, el canal de soporte y el procedimiento de verificación y eliminación integral de cuenta. Actualizar el aviso en Mis emprendimientos. Revisar que las cuotas reales funcionen y que las respuestas de una sesión no aparezcan en otra. La activación manual de Cognito y la opción de registro de React siguen pendientes.
+
+
+## Validacion final de produccion
+
+Fecha: 14 de diciembre de 2026.
+Proyecto: Rendei.
+Hackathon AWS desde Cero 2026.
+Reto 2: Inteligencia de Datos.
+
+### Infraestructura
+
+- Region principal: us-east-2.
+- Frontend: https://rendei.amplify.app/
+- API Gateway HTTP API: diez rutas, ocho protegidas mediante JWT.
+- Lambda financiera: rendei-calculation-engine.
+- Lambda de proyectos: rendei-projects-engine.
+- Lambda inteligente: rendei-ai-engine.
+- Autenticacion: Amazon Cognito con autorregistro y verificacion de correo.
+- Persistencia: Amazon DynamoDB.
+- Referencias privadas: Amazon S3.
+- Inteligencia generativa: Amazon Bedrock, Amazon Nova Lite.
+- Observabilidad: Amazon CloudWatch.
+
+### Version final de Lambda inteligente
+
+- Paquete: rendei-lambda-ai-v4.zip.
+- Tamano: 39147 bytes.
+- SHA256:
+  CD3221097937BF5721450712E2ACC6C9DEACA90A75F65C07AF3014D579E5E46C
+- Integridad local y remota verificada.
+- Memoria: 256 MB.
+- Timeout: 27 segundos.
+- Bedrock habilitado.
+
+### Version final del frontend
+
+- Paquete: rendei-amplify-final.zip.
+- Archivos: 16.
+- Tamano: 1886994 bytes.
+- SHA256:
+  7DB73B461F2BBAFFA99CF5868A367E8C6AADBC464D3265DBE748F6F91D03D908
+- Integridad ZIP verificada.
+
+### Seguridad y control de consumo
+
+- Idempotencia comprobada en AWS: HTTP 409.
+- Agotamiento de cuota comprobado en AWS: HTTP 429.
+- Reservas atomicas antes de cada inferencia.
+- Cuotas individuales diarias: materiales 20, precios 30, consejo 20.
+- Cuota global diaria: 500 inferencias.
+- Cuota global acumulada: 5000 inferencias.
+- Idempotencia con ventana de 24 horas.
+- Aislamiento de proyectos entre usuarios comprobado.
+- Aviso de privacidad y contacto de soporte incorporados.
+
+Las cuotas controlan reservas de inferencia y no constituyen
+un limite monetario absoluto de facturacion.
+
+### Validacion funcional
+
+- 431 pruebas Python aprobadas, reportadas en fase 6.4.2.
+- 41 pruebas frontend aprobadas, reportadas en fase 6.4.2.
+- 12 pruebas manuales de autorregistro aprobadas.
+- 14 pruebas manuales de aceptacion en produccion aprobadas.
+
+Se verifico la generacion real de materiales personalizados mediante
+Amazon Bedrock, la recuperacion de referencias desde S3 y la
+persistencia de proyectos en DynamoDB.
+
+### Caso de referencia financiero
+
+Cheesecake artesanal con base de brownie:
+
+- Desembolso inicial de materiales: 600 MXN.
+- Costo variable unitario: 150 MXN.
+- Costo completo unitario: 160 MXN.
+- Precio comercial: 200 MXN.
+- Ventas mensuales: 20 piezas.
+- Utilidad mensual: 800 MXN.
+- Punto de equilibrio: 4 piezas.
+- Utilidad con descuento del 10%: 400 MXN.
+
+Sensibilidad ante variaciones hipoteticas del costo de compra:
+
+- Favorable (-10%): 1000 MXN.
+- Base: 800 MXN.
+- Adverso (+10%): 600 MXN.
+
+### Limitaciones conocidas
+
+- Las referencias de precios son simuladas, no cotizaciones en tiempo real.
+- Las respuestas generativas pueden ser rechazadas por validacion.
+- Las equivalencias de precios pueden quedar sin resolver.
+- El asesor financiero conserva un respaldo determinista.
+- Las proyecciones no garantizan ventas ni ganancias.
+- La eliminacion integral de cuentas se gestiona manualmente.
+- La prueba integral de eliminacion de cuenta permanece pendiente.
+- La concurrencia regional de Lambda limita la escalabilidad inicial.
+- Los resultados corresponden a un prototipo de hackathon y no a una
+  certificacion de seguridad, cumplimiento legal o rendimiento comercial.

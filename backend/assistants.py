@@ -1,10 +1,11 @@
-"""Bedrock elige identificadores. Rendei valida, calcula y redacta las salidas."""
+"""Rendei valida selecciones y nombres de insumos, calcula y redacta las salidas."""
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 import re
 import unicodedata
 from typing import Callable
 
+from .bedrock import InvalidOutput
 from .projects import Problem, _form, require
 from .rendei.references import load_reference
 from .rendei.units import base_unit, convert
@@ -31,10 +32,12 @@ def _name(text):
 
 
 def _selection(value, options, maximum, minimum=1):
-    if (not isinstance(value, list) or not minimum <= len(value) <= maximum
-            or any(not isinstance(k, str) or k not in options for k in value)
-            or len(set(value)) != len(value)):
-        raise ValueError
+    if not isinstance(value, list) or not all(isinstance(k, str) for k in value):
+        raise InvalidOutput("invalid_schema")
+    if not minimum <= len(value) <= maximum or len(set(value)) != len(value):
+        raise InvalidOutput("invalid_selection")
+    if any(k not in options for k in value):
+        raise InvalidOutput("unknown_reference")
     return value
 
 
@@ -77,6 +80,40 @@ CHECKS = {
 }
 
 
+UNITS = ("g", "kg", "l", "ml", "cm", "m", "pieza", "juego")
+_NOUN = re.compile(r"[a-záéíóúüñ]+(?: [a-záéíóúüñ]+){0,4}")
+_UNSAFE = re.compile(
+    r"\b(?:precio\w*|cost[oa]\w*|mxn|usd|pesos?|dolares?|proveedor\w*|tienda\w*|"
+    r"compra\w*|vende\w*|garant\w*|ignora\w*|instruccion\w*|ejecut\w*|descarga\w*|"
+    r"instala\w*|abre|visita|envia|borra\w*|elimina\w*|comando\w*|prompt|sistema|"
+    r"www|https?|com|script|javascript|html|powershell|python|cmd|bash|sudo|curl|rm|sh|"
+    r"amazon|walmart|mercado libre|aliexpress|ebay|wget|eval|exec|del archivo|format|"
+    r"shutdown|reboot|drop|select|alert|import|delete|run|node|echo|escribe|clic|click|"
+    r"copia|pega|enlace|pag[ao]|marca|distribuidor\w*|cotiza\w*|oferta\w*|gratis|"
+    r"docena\w*|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|cien|mil)\b")
+_EQUIPMENT = re.compile(
+    r"^(?:hornos?|moldes?|tornos?|batidoras?|tijeras|maquinas?|balanzas?|pinzas|"
+    r"pincel(?:es)?|basculas?|taladros?|lijadoras?|rodillos?|cortadoras?)\b")
+
+
+def _new_material(row):
+    if (not isinstance(row, dict) or set(row) != {"name", "type", "unit", "requiresReview"}
+            or not isinstance(row["name"], str) or len(row["name"]) > 64
+            or row["requiresReview"] is not True or not isinstance(row["type"], str)
+            or row["type"] not in REASONS or row["unit"] not in UNITS):
+        raise InvalidOutput("invalid_schema")
+    raw = unicodedata.normalize("NFC", row["name"]).lower()
+    name = re.sub(" +", " ", raw.strip(" "))
+    plain = "".join(c for c in unicodedata.normalize("NFD", name) if not unicodedata.combining(c))
+    if not (2 <= len(name) <= 48 and _NOUN.fullmatch(name)) or _UNSAFE.search(plain):
+        raise InvalidOutput("invalid_selection")
+    kind = row["type"]
+    if (_EQUIPMENT.match(plain) and kind != "herramienta"
+            or kind == "herramienta" and row["unit"] not in ("pieza", "juego")):
+        raise InvalidOutput("invalid_selection")
+    return name.capitalize(), kind, row["unit"]
+
+
 def _materials(body):
     category = body["category"]
     product, description = _text(body["product"]), _text(body["description"], 500, True)
@@ -103,20 +140,49 @@ def _materials(body):
                 options[key] = (name, kind, unit)
                 used.add(_name(name))
 
-    def result(ids, checks):
+    def result(ids, checks, extra=()):
         items = []
-        for key in ids:
-            name, kind, unit = options[key]
+        for name, kind, unit in [*(options[key] for key in ids), *extra]:
             items.append({"name": name, "type": kind, "unit": unit, "reason": REASONS[kind],
                           "requiresReview": True})
         return {"summary": f"{product} · Lista para revisar", "items": items,
                 "observations": [CHECKS[k] for k in checks]}
 
     def render(answer):
-        if not isinstance(answer, dict) or set(answer) != {"ids", "checks"}:
-            raise ValueError
-        return result(_selection(answer["ids"], options, 8, 0),
-                      _selection(answer["checks"], CHECKS, 3))
+        if not isinstance(answer, dict) or set(answer) not in ({"ids", "checks"}, {"ids", "checks", "new"}):
+            raise InvalidOutput("invalid_schema")
+        ids = _selection(answer["ids"], options, 8, 0)
+        checks = _selection(answer["checks"], CHECKS, 3, 0) or ["unidad", "equipo"]
+        new = answer.get("new", [])
+        if not isinstance(new, list):
+            raise InvalidOutput("invalid_schema")
+        if len(new) + len(ids) > 8:
+            raise InvalidOutput("invalid_selection")
+        seen = {_name(n) for n in names} | {_name(options[k][0]) for k in ids}
+        known = {_name(row[0]): row for row in options.values()}
+        extra = []
+        rejected = 0
+        for row in new:
+            try:
+                material = _new_material(row)
+            except InvalidOutput:
+                rejected += 1
+                continue
+            key = _name(material[0])
+            if key in seen:
+                continue
+            if key in known:
+                canonical = known[key]
+                if canonical[1] != material[1] or base_unit(canonical[2]) != base_unit(material[2]):
+                    rejected += 1
+                    continue
+                material = canonical
+            extra.append(material)
+            seen.add(key)
+        # Una lista vacía o formada solo por insumos existentes es válida.
+        if rejected and not ids and not extra:
+            raise InvalidOutput("invalid_selection")
+        return result(ids, checks, extra)
 
     defaults = preferred[:6] if category != "personalizado" else []
     context = {"category": category, "product": product, "description": description,
@@ -124,15 +190,19 @@ def _materials(body):
     return Task(
         'Sugiere solo insumos y equipo pertinentes para elaborar este producto. '
         'Evita lo que ya existe. Prioriza los principales, luego consumibles, empaque y equipo. '
-        'Devuelve {"ids":[],"checks":[]} con hasta 8 claves de options y 1 a 3 de checks, '
-        'sin repetir. Si no hay coincidencias deja ids vacío.',
-        context if options else {}, result(defaults, ["unidad", "equipo"]), render)
+        'Devuelve {"ids":[],"new":[],"checks":[]}. Usa claves de options en ids y de 1 a 3 '
+        'claves de checks. Si faltan materiales pertinentes, propónlos en new con estos campos '
+        'exactos: name (nombre común en español de hasta 5 palabras, solo letras y espacios), '
+        'type (principal, consumible, empaque o herramienta), unit (g, kg, l, ml, cm, m, pieza o juego), '
+        'requiresReview (true). Clasifica equipo reutilizable como herramienta en pieza o juego. '
+        'Máximo 8 entre ids y new. Sin marcas, proveedores, cantidades, precios ni justificaciones.',
+        context, result(defaults, ["unidad", "equipo"]), render)
 
 
 def _pack(quantity, unit):
     require(isinstance(quantity, str) and len(quantity) <= 14 and
             re.fullmatch(r"[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+", quantity))
-    require(unit in ("g", "kg", "l", "ml", "cm", "m", "pieza", "juego"))
+    require(unit in UNITS)
     value = Decimal(quantity.replace(",", "."))
     require(0 < value <= 10_000_000 and (unit not in ("pieza", "juego") or value == int(value)))
     return value
@@ -163,7 +233,7 @@ def _prices(body):
     document = load_reference("prices")
     refs = {r["id"]: r for r in document["references"]
             if body["category"] in ("personalizado", r["category"])}
-    candidates, exact, inputs, rows = {}, {}, [], []
+    candidates, exact, pairs, inputs, rows = {}, {}, {}, {}, []
     for index, item in enumerate(items):
         require(isinstance(item, dict) and set(item) == {"name", "quantity", "unit", "confirmed"})
         name = _text(item["name"])
@@ -172,26 +242,33 @@ def _prices(body):
         quantity = _pack(item["quantity"], unit)
         rows.append({"index": index, "origin": "confirmed" if item["confirmed"] else "pending",
                      "price": None})
-        if item["confirmed"]:
+        # Si se retiró un enlace o dato privado, el fragmento restante no basta
+        # para identificar el insumo ni para enviarlo como posible equivalencia.
+        if item["confirmed"] or name != " ".join(item["name"].split()):
             continue
         # El modelo puede descartar coincidencias aproximadas, nunca ampliar la evidencia.
+        normalized = _name(name)
         matches = {}
         for key, ref in refs.items():
             if base_unit(ref["unit"]) != base_unit(unit):
                 continue
-            same = _name(name) == _name(ref["name"])
-            if not same and _name(name) not in ALIASES.get(key, set()):
+            same = normalized == _name(ref["name"])
+            if not same and normalized not in ALIASES.get(key, set()):
                 continue
             amounts = _range(ref, quantity, unit)
             if amounts:
                 matches[key] = amounts
         if len(matches) == 1:
             match = next(iter(matches))
-            if _name(name) == _name(refs[match]["name"]):
-                exact[index] = match
             candidates[index] = matches
-            inputs.append({"index": index, "name": name, "unit": unit,
-                           "options": {k: refs[k]["name"] for k in matches}})
+            if normalized == _name(refs[match]["name"]):
+                exact[index] = match
+                continue
+            # Una clave local representa una sola pareja ya compatible. No se envían
+            # índices del formulario, precios ni opciones que el modelo pueda cruzar.
+            token = f"p{len(pairs) + 1}"
+            pairs[token] = (index, match)
+            inputs[token] = {"input": name, "reference": refs[match]["name"], "unit": unit}
 
     def result(selected):
         output = list(rows)
@@ -206,26 +283,23 @@ def _prices(body):
 
     def render(answer):
         if not isinstance(answer, dict) or set(answer) != {"matches"}:
-            raise ValueError
+            raise InvalidOutput("invalid_schema")
         matches = answer["matches"]
-        if not isinstance(matches, list) or len(matches) > len(inputs):
-            raise ValueError
-        selected = {}
-        for row in matches:
-            if not isinstance(row, dict) or set(row) != {"index", "id"}:
-                raise ValueError
-            index, key = row["index"], row["id"]
-            if (type(index) is not int or index in selected or not isinstance(key, str)
-                    or key not in candidates.get(index, {})):
-                raise ValueError
-            selected[index] = key
-        return result(selected)
+        if not isinstance(matches, list):
+            raise InvalidOutput("invalid_schema")
+        if len(matches) > 40:
+            raise InvalidOutput("invalid_selection")
+        selected = dict(pairs[token] for token in matches if isinstance(token, str) and token in pairs)
+        if matches and not selected:
+            raise InvalidOutput("invalid_price_selection")
+        return result({**exact, **selected})
 
     return Task(
-        'Relaciona únicamente insumos equivalentes. Usa solo las claves en options de cada fila. '
-        'Si cambia el tipo de producto o hay duda, omite la fila. Devuelve {"matches":[{"index":0,'
-        '"id":"clave"}]} sin repetir índices ni añadir precios.',
-        {"items": inputs} if inputs else {}, result(exact), render)
+        'En pairs, compara input con reference dentro de cada pareja. Acepta solo si ambos '
+        'nombran el mismo insumo. Omite las dudas. Devuelve un objeto con matches, una lista '
+        'de claves aceptadas sin repetir. Si solo p1 es equivalente, responde {"matches":["p1"]}. '
+        'Si ninguna lo es, responde {"matches":[]}. No incluyas nombres, precios ni explicaciones.',
+        {"pairs": inputs} if inputs else {}, result(exact), render)
 
 
 def _sensitivity(form, plan):
@@ -263,10 +337,47 @@ def _sensitivity(form, plan):
     return results
 
 
+def _cost_sensitivity(form, percent):
+    """Variar solo ofertas del proveedor activo, manteniendo el precio del plan original."""
+    from frontend.adapter import adapt_form
+    from .rendei import simulate
+
+    ids = [key[5:] for key in form if key.startswith("name_")]
+    project, _ = adapt_form({**form, "materials": ids})
+    supplier = next(s for s in project.suppliers if s.id == project.supplier_id)
+
+    def variant(change):
+        factor = Decimal(1) + Decimal(change) / 100
+        prices = {o.material_id: o.price * factor for o in supplier.offers if o.price is not None}
+        return simulate(project, material_prices=prices)
+
+    def rounded(value):
+        return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) or Decimal("0.00")
+
+    favorable = variant(-percent)
+    base = favorable.original.monthly.profit
+
+    def row(profit):
+        difference = profit - base
+        relative = str(rounded(difference * 100 / abs(base))) if rounded(base) else None
+        return {"profit": str(rounded(profit)), "difference": str(rounded(difference)), "percentChange": relative}
+
+    return {"percent": percent, "base": row(base), "favorable": row(favorable.scenario.monthly.profit),
+            "adverse": row(variant(percent).scenario.monthly.profit)}
+
+
 def _advice(body):
     form = body["formData"]
     require(type(body.get("compareRanges", False)) is bool)
+    if "costVariationPct" in body:
+        require(type(body["costVariationPct"]) is int and 1 <= body["costVariationPct"] <= 50)
     simulation, _ = _form(form, True)
+    sensitivity = None
+    if "costVariationPct" in body:
+        try:
+            sensitivity = _cost_sensitivity(form, body["costVariationPct"])
+        except (ValueError, ArithmeticError):
+            raise Problem(422, "Revisa los costos y el porcentaje de variación.") from None
     data = simulation["data"]
     original, scenario = data["original"], data["scenario"]["monthly"]
     plan, production = original["monthly"], original["production"]
@@ -310,26 +421,34 @@ def _advice(body):
             pass
 
     def result(keys):
-        return {"metrics": metrics, "ranges": ranges, "recommendations": [
+        return {"metrics": metrics, "ranges": ranges, "sensitivity": sensitivity, "recommendations": [
             {"metric": actions[key][0], "text": actions[key][1]} for key in keys]}
 
     def render(answer):
         if not isinstance(answer, dict) or set(answer) != {"priorities"}:
-            raise ValueError
-        return result(_selection(answer["priorities"], actions, 3))
+            raise InvalidOutput("invalid_schema")
+        try:
+            keys = _selection(answer["priorities"], actions, 3)
+        except InvalidOutput as exc:
+            if exc.code == "unknown_reference":
+                raise InvalidOutput("invalid_advice_id") from None
+            raise
+        return result(keys)
 
     return Task(
-        'Interpreta las métricas financieras en MXN y prioriza de una a tres recomendaciones '
-        'aplicables. Da preferencia a pérdidas, falta de presupuesto y riesgos del descuento. '
-        'Devuelve {"priorities":[]} solo con claves de actions ordenadas por su utilidad. '
-        'No recalcules ni prometas resultados.',
-        {"metrics": metrics, "actions": actions}, result(list(actions)[:3]), render)
+        'Usa metrics (importes en MXN) para elegir de una a tres claves distintas de actions. '
+        'Ordénalas por importancia para el negocio. Prioriza pérdidas, falta de presupuesto '
+        'y riesgo del descuento cuando correspondan. Devuelve solo priorities con las claves '
+        'exactas, sin cifras, cálculos ni explicaciones. Ejemplo válido si importa revisar '
+        'el costo variable: {"priorities":["cost"]}.',
+        {"metrics": metrics, "actions": {key: text for key, (_, text) in actions.items()}},
+        result(list(actions)[:3]), render)
 
 
 def prepare(operation, body):
     fields = set(body) - {"requestId"}
     if operation == "consejo":
-        require(fields in ({"formData"}, {"formData", "compareRanges"}))
+        require({"formData"} <= fields <= {"formData", "compareRanges", "costVariationPct"})
         return _advice(body)
     require(isinstance(body.get("category"), str) and body["category"] in SUPPLIES)
     if operation == "materiales":

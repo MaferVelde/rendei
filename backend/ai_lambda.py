@@ -42,7 +42,7 @@ def lambda_handler(event, context, *, client=None, usage=None):
     except ai_usage.DuplicateRequest:
         status, result = 409, {"error": "Esta solicitud ya se reservó."}
     except ai_usage.QuotaExceeded:
-        status, result = 429, {"error": "Se agotó una cuota de IA."}
+        status, result = 429, {"code": "ai_quota_exceeded", "error": "Se agotó una cuota de IA."}
     except ai_usage.ReservationUnavailable:
         status, result = 503, {"error": "No se pudo confirmar la reserva de IA."}
     except Exception:

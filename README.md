@@ -12,12 +12,12 @@ Rendei permite configurar un emprendimiento en la [interfaz local de ocho vistas
 
 El MVP público usa Amplify, API Gateway, Lambda y referencias privadas de S3. **Mis emprendimientos**, Cognito y DynamoDB ya están desplegados. Se verificó el aislamiento entre dos cuentas en la fase 6.2. El autorregistro público sigue desactivado. El cálculo como invitado permanece disponible.
 
-La **fase 6.3** incorpora en local una Lambda privada para sugerir materiales, relacionar insumos con referencias simuladas y priorizar consejos de rentabilidad con Nova Lite. La interfaz permite comparar costos con el motor Python. Los asistentes requieren activación y verificación en AWS. Consulta la [configuración de React](frontend/README.md#asistentes) y el [despliegue manual](docs/despliegue-aws.md#fase-63--asistentes).
+La Lambda de IA v3 está desplegada según la responsable del proyecto. La **fase 6.4.2** prepara localmente v4. El catálogo resuelve las coincidencias exactas sin inferencia. Nova Lite revisa equivalencias de nombres y prioriza recomendaciones calculadas por el motor. Consulta la [configuración de React](frontend/README.md#asistentes) y la [actualización manual de IA](docs/despliegue-aws.md#fase-64--actualizar-solo-el-código-de-ia).
 
 | Recurso | Estado |
 | --- | --- |
 | Ejecución local | Motor con Python 3.11 e interfaz compilada con Node.js y npm. |
-| Demo | [Rendei](https://rendei.amplify.app/) · Fase 6.2 |
+| Demo | [Rendei](https://rendei.amplify.app/) · Fase 6.3 |
 | Video | pendiente |
 | Pruebas | Pytest para motor, adaptador, HTTP local, handler y paquete extraído. Chrome con Playwright para la interfaz. |
 
@@ -90,4 +90,4 @@ El motor financiero sigue usando `Decimal` y Simulation v1. Los proyectos se gua
 | [Arquitectura](docs/arquitectura.md) | Flujo previsto, seguridad, control de uso y respaldo por reglas. |
 | [Pruebas](docs/pruebas.md) | Trazabilidad de los 39 casos originales, resultados del motor y verificaciones pendientes. |
 
-Las pruebas locales contrastan estos importes con cálculos dinámicos y verifican la personalización y la recuperación de la interfaz. Las pruebas en la nube de la fase 6.3 quedan pendientes.
+Las pruebas locales contrastan estos importes con cálculos dinámicos y verifican la personalización y la recuperación de la interfaz. La validación en la nube del paquete v4 queda pendiente.

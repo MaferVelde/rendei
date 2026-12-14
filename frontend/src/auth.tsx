@@ -140,7 +140,8 @@ function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   const error = message || (auth.error ? "No se pudo validar la sesión. Vuelve a intentarlo." : "");
-  return <SessionContext.Provider key={user?.profile.sub ?? "guest"}
+  // Al cambiar de cuenta, desmontar también los asistentes y sus solicitudes privadas.
+  return <SessionContext.Provider key={user ? "user:" + user.profile.sub : "guest"}
     value={{ loading: auth.isLoading, token: user?.access_token, message: error, login, logout, expire }}>
     {children}
   </SessionContext.Provider>;
