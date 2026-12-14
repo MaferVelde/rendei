@@ -209,3 +209,47 @@ La propietaria debe realizar estos pasos en `us-east-2`. No se ha cargado ningú
 4. Comprobar salud y los escenarios A y B del apartado 8. En un entorno nuevo, confirmar tras el primer POST que `reference_cached` indica `source=s3`, `validation=ok`, versión 1 y `fallback=null`. Un HTTP 200 también puede proceder del respaldo local.
 
 Para revertir, cambiar `RENDEI_CATALOG_SOURCE` a `local`, verificar las mismas simulaciones en un entorno nuevo y retirar el permiso S3 si deja de utilizarse. Si es necesario, restaurar la versión anterior de la función.
+
+
+## Validacion S3 en produccion y optimizacion de Lambda
+
+Fecha: 13 de diciembre de 2026 (hora de Mexico, UTC-7).
+
+### Integracion S3
+
+- Bucket privado en us-east-2.
+- Block Public Access completamente habilitado.
+- Cifrado SSE-S3 AES256 y versionado activo.
+- Catalogo y plantillas verificados mediante SHA-256.
+- Permiso IAM limitado a s3:GetObject sobre catalog_v1.json.
+- Lectura real desde S3 confirmada en CloudWatch.
+- Evento reference_cached: source=s3, validation=ok, version=1.
+- Fallback no utilizado durante la validacion exitosa.
+- Endpoint publico de salud: HTTP 200.
+- Escenarios financieros A y B: equivalencia completa.
+
+### Optimizacion de memoria
+
+| Indicador | 128 MB | 256 MB |
+|---|---:|---:|
+| Primera simulacion | 7202.90 ms | 3581.94 ms |
+| Simulacion posterior | 47.29 ms | 26.37 ms |
+| Memoria maxima utilizada | 91 MB | 91 MB |
+
+Configuracion final:
+- Memoria: 256 MB.
+- Timeout: 10 segundos.
+- Runtime: Python 3.11.
+- Fuente de catalogo: S3.
+- Respaldo local disponible.
+
+Reduccion observada del tiempo de la primera simulacion: 50.27%.
+
+Los resultados corresponden a una muestra reducida y no
+constituyen una prueba estadistica de rendimiento.
+
+El comportamiento de fallback fue probado mediante mocks.
+No se provoco una interrupcion deliberada de S3 en produccion.
+
+Suite Python local: 261 pruebas aprobadas.
+Regresion financiera con S3: aprobada.
