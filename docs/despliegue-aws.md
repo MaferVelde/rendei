@@ -299,3 +299,87 @@ RENDEI_AI_TOTAL=1000
 ```
 
 No activar permisos de modelos ni rutas de IA en esta fase.
+
+
+## Validacion de autenticacion y persistencia en AWS
+
+Fecha: 14 de diciembre de 2026.
+
+### Amazon Cognito
+
+- User Pool con plan Essentials.
+- Cliente publico SPA sin secreto.
+- Autenticacion mediante correo electronico.
+- OAuth Authorization Code + PKCE.
+- Scope personalizado rendei-api/access.
+- Revocacion de tokens habilitada.
+- URLs de retorno y cierre de sesion verificadas.
+- Autorregistro publico deshabilitado temporalmente.
+
+### API Gateway
+
+- Autorizador JWT: 2ak1k2.
+- Integracion de proyectos: iy1lg41.
+- Cinco rutas privadas con scope obligatorio.
+- Dos rutas financieras publicas conservadas.
+- Solicitudes sin token: HTTP 401 en las cinco rutas.
+- Token invalido: HTTP 401.
+- Preflight CORS: HTTP 204.
+- Endpoint publico de salud: HTTP 200.
+
+### Lambda de proyectos
+
+- Funcion: rendei-projects-engine.
+- Runtime: Python 3.11.
+- Handler: backend.projects_lambda.lambda_handler.
+- Memoria: 256 MB.
+- Timeout: 10 segundos.
+- Rol IAM independiente y de minimo privilegio.
+- Registros CloudWatch con retencion de siete dias.
+- Integridad del paquete desplegado confirmada.
+
+### Amazon DynamoDB
+
+- Tabla rendei-projects activa.
+- Capacidad bajo demanda.
+- Maximo de lectura: 300 RRU/s.
+- Maximo de escritura: 500 WRU/s.
+- Tabla rendei-ai-usage activa.
+- TTL de contadores temporales habilitado.
+- Cuotas atomicas implementadas y probadas localmente.
+- Integracion efectiva con Bedrock pendiente.
+
+### Pruebas de aislamiento entre usuarios
+
+| Prueba | Esperado | Obtenido |
+|---|---:|---:|
+| Sesion valida del usuario B | 200 | 200 |
+| Lectura de proyecto ajeno | 404 | 404 |
+| Modificacion de proyecto ajeno | 404 | 404 |
+| Eliminacion de proyecto ajeno | 404 | 404 |
+
+Las cuatro pruebas se realizaron contra la API real de AWS.
+Los rechazos se confirmaron mediante CloudWatch.
+
+### Frontend y Amplify
+
+- 285 pruebas Python aprobadas.
+- 30 pruebas frontend aprobadas.
+- 315 pruebas automatizadas en total.
+- Compilacion TypeScript satisfactoria.
+- ZIP: rendei-amplify-auth.zip.
+- Archivos: 16.
+- Tamano: 1882317 bytes.
+- SHA256: 3ed9a3c64a5ca084839bba023055a76e387f68d5bf82e4780a967a2159962db3
+- Publicacion manual de archivos compilados.
+- URL publica: https://rendei.amplify.app/
+- Autenticacion y persistencia verificadas mediante pruebas manuales.
+- Modo invitado conservado.
+
+### Limitaciones y pendientes
+
+- Autorregistro publico pendiente de habilitacion.
+- Procedimiento de eliminacion de cuenta pendiente.
+- Asistentes generativos de Bedrock pendientes.
+- Validacion real de cuotas de IA pendiente.
+- Escenarios de incertidumbre pendientes.
