@@ -1,4 +1,4 @@
-"""Lectura local de JSON. El motor no depende de archivos ni de servicios externos."""
+"""Construcción del proyecto a partir de referencias y entradas locales."""
 
 import json
 from decimal import Decimal
@@ -6,8 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .models import Costs, Material, Offer, Product, Project, Supplier
-
-DATA = Path(__file__).resolve().parents[2] / "data"
+from .references import DATA, load_reference
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -60,7 +59,8 @@ def build_project(catalog: dict[str, Any], example: dict[str, Any]) -> Project:
 
 
 def load_project(
-    catalog_path: Path = DATA / "catalog_v1.json",
+    catalog_path: Path | None = None,
     example_path: Path = DATA / "examples" / "cheesecake_brownie.json",
 ) -> Project:
-    return build_project(read_json(catalog_path), read_json(example_path))
+    catalog = load_reference("catalog") if catalog_path is None else read_json(catalog_path)
+    return build_project(catalog, read_json(example_path))

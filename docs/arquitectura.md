@@ -24,7 +24,7 @@ El formulario anterior sigue siendo válido. Sin categoría ni lista de material
 
 ## Lambda y HTTP API v2
 
-En las fases 4.1 y 4.2 se preparó [`backend/lambda_function.py`](../backend/lambda_function.py) para el runtime **Python 3.11** (`python3.11`). El punto de entrada es **`backend.lambda_function.lambda_handler`**. Se ha validado en local. No hay un despliegue de esta integración.
+El [handler](../backend/lambda_function.py) usa **Python 3.11** (`python3.11`) y conserva el punto de entrada **`backend.lambda_function.lambda_handler`**. La integración de referencias de la fase 6.1 está preparada en local y pendiente de despliegue.
 
 `lambda_handler(event, context)` recibe eventos con `version: "2.0"`, método en `requestContext.http.method` y ruta en `rawPath` o, si falta, `requestContext.http.path`. Las rutas deben llegar sin prefijo de etapa. La respuesta proxy incluye `statusCode`, `headers`, `body` como texto JSON y `isBase64Encoded: false`.
 
@@ -47,11 +47,21 @@ Desde la raíz del repositorio en PowerShell, con el entorno Python preparado, e
 .\.venv\Scripts\python.exe scripts/package_lambda.py
 ```
 
-El [empaquetador](../scripts/package_lambda.py) genera **`build/rendei-lambda.zip`**. La carpeta `build/` ya está ignorada por Git. El ZIP conserva las rutas de importación del handler, `frontend/adapter.py`, los nueve módulos de `backend/rendei/` y los tres JSON de `data/` (catálogo, plantillas y ejemplo de cheesecake). El catálogo se resuelve desde el archivo del módulo. No requiere instalar bibliotecas de ejecución. Al añadir módulos o datos, actualizar la lista explícita de archivos y las [pruebas del paquete](pruebas.md#fases-41-y-42).
+El [empaquetador](../scripts/package_lambda.py) genera **`build/rendei-lambda.zip`**. La carpeta `build/` ya está ignorada por Git. El ZIP conserva las rutas de importación del handler, `frontend/adapter.py`, los diez módulos de `backend/rendei/` y los tres JSON de `data/` (catálogo, plantillas y ejemplo de cheesecake). El modo local funciona sin SDK. Para S3 se usa boto3 del runtime administrado. Al añadir módulos o datos, actualizar la lista explícita de archivos y las [pruebas del paquete](pruebas.md#fases-41-y-42).
 
 En desarrollo, dejar `VITE_API_BASE_URL` vacío y usar el [servidor local](../frontend/README.md), que conserva su ruta de simulación. El endpoint de salud pertenece al handler. Para una futura publicación, configurar en Vite la base HTTPS pública de la API sin `/api/simular` y recompilar. Nunca colocar credenciales en `VITE_*`.
 
 En producción, **API Gateway será responsable de CORS**. Configurar el origen autorizado de la interfaz, los métodos GET y POST, la cabecera Content-Type y las solicitudes previas OPTIONS. El handler no emite cabeceras CORS. Si API Gateway rechaza una solicitud antes de invocar la función, la respuesta puede diferir de la tabla.
+
+### Referencias privadas de la fase 6.1
+
+El primer POST con cuerpo válido importa el adaptador y construye `BASE` mediante `load_project()`. Salud no importa el adaptador. Una ruta explícita de catálogo sigue leyendo el archivo indicado. La Lambda financiera conserva las plantillas y el ejemplo locales. React compila los mismos JSON.
+
+El [cargador](../backend/rendei/references.py) valida primero la copia empaquetada. En [modo S3](despliegue-aws.md#10-activación-manual-de-s3) limita el tamaño declarado y leído a 64 KiB y exige UTF-8, JSON sin claves duplicadas, versión entera 1 y datos simulados. Comprueba los campos de cada esquema, identificadores, unidades, presentaciones y precios finitos no negativos. Usa `Decimal` para las fracciones. Exige igualdad de los documentos, incluido el orden de las listas. El formato, el orden de claves y LF/CRLF pueden variar. Los cambios de precios requieren sincronizar frontend, paquete y referencias.
+
+La caché en memoria distingue referencia, fuente, bucket y clave. Con configuración estable hace un intento por objeto y entorno (conexión de 1 s, lectura de 2 s, sin reintentos). Una configuración incompleta, falla del SDK, descarga inválida o divergencia deja el respaldo local en caché hasta renovar el entorno. El evento JSON `reference_cached` registra una vez la fuente y validación de la copia elegida, versión y motivo general del respaldo.
+
+Una futura Lambda para el asistente de materiales, el estimador de precios y el asesor de rentabilidad podrá usar `load_reference("catalog")` y `load_reference("templates")`. Bedrock y el esquema de `price_references_v1.json` (procedencia, unidad, presentación, moneda, rangos y calidad de evidencia) quedan pendientes.
 
 ## Flujo propuesto para AWS
 

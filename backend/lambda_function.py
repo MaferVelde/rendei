@@ -7,8 +7,6 @@ import logging
 import re
 from time import perf_counter
 
-from frontend.adapter import FieldError, evaluate
-
 
 LOGGER = logging.getLogger(__name__)
 LOGGER.setLevel(logging.INFO)
@@ -73,6 +71,10 @@ def _dispatch(event: dict, method: str, path: str) -> dict:
         form = _parse_body(event)
     except (ValueError, RecursionError, ArithmeticError):
         return _response(400, {"error": "Revisa el formato y tamaño de la solicitud."})
+
+    # El adaptador construye BASE al importarse. Salud nunca necesita el catálogo.
+    from frontend.adapter import FieldError, evaluate
+
     try:
         payload = evaluate(form)
     except FieldError as exc:
