@@ -1,5 +1,22 @@
 # Plan de pruebas
 
+## Fases 4.1 y 4.2
+
+El 13 de diciembre de 2026 pasaron las 219 pruebas de Python en Windows con Python 3.11.9. Se conservaron las 177 anteriores y se añadieron 40 del handler y dos del paquete. No se modificó el frontend ni se repitieron las pruebas de navegador.
+
+Con el entorno de desarrollo preparado, ejecutar desde la raíz en PowerShell. La primera línea selecciona las pruebas de Lambda y la segunda incluye toda la suite Python.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_lambda.py tests/test_lambda_package.py
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+[Las pruebas del handler](../tests/test_lambda.py) construyen eventos HTTP API v2 y comparan Simulation v1 con el adaptador para las cuatro categorías. Verifican salud, rutas, métodos, formatos, errores y privacidad de los registros. Comprueban el límite de 32 KiB con caracteres multibyte tanto en texto como en Base64.
+
+[Las pruebas del ZIP](../tests/test_lambda_package.py) generan archivos temporales con el [empaquetador](arquitectura.md#paquete-y-configuración), comparan los bytes de dos compilaciones y revisan la lista de archivos y su integridad. Un proceso Python con `-I -S -B` carga únicamente la biblioteca estándar y la extracción limpia desde otro directorio de trabajo. Ejecuta salud, la regresión del cheesecake con descuento y el precio comercial de $200 para ambos proveedores.
+
+Estas pruebas locales no verifican el runtime administrado de Linux, el arranque en frío, el enrutamiento y CORS reales de API Gateway, los permisos ni la entrega de registros a CloudWatch. La integración con S3 y Bedrock sigue pendiente.
+
 ## Fase 3.3 · personalización del MVP
 
 El 13 de diciembre de 2026 pasaron las 177 pruebas de Python y las 23 pruebas en Chrome. La fase añade 21 casos Python y seis de navegador a las suites de la fase 3.2. También finalizaron correctamente la comprobación de TypeScript y la compilación de Vite. Los comandos de reproducción siguen en la sección de la fase 3.2.
