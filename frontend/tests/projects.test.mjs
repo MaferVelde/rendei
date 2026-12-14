@@ -22,7 +22,7 @@ before(async () => {
     "import json; from frontend.adapter import evaluate; print(json.dumps(evaluate({})))"],
     { cwd: root, env: { ...process.env, RENDEI_CATALOG_SOURCE: "local" } }));
   const config = {
-    VITE_AUTH_ENABLED: "true", VITE_COGNITO_SIGNUP_ENABLED: "true", VITE_COGNITO_DOMAIN: domain,
+    VITE_AUTH_ENABLED: "true", VITE_AI_ENABLED: "true", VITE_COGNITO_SIGNUP_ENABLED: "true", VITE_COGNITO_DOMAIN: domain,
     VITE_COGNITO_AUTHORITY: issuer, VITE_COGNITO_CLIENT_ID: client,
     VITE_COGNITO_SCOPE: "openid email rendei-api/access", VITE_API_BASE_URL: "",
   };
@@ -38,7 +38,7 @@ after(async () => browser?.close());
 async function fixture(t, options = {}) {
   const p = await browser.newPage({ locale: "es-MX", serviceWorkers: "block" });
   p.setDefaultTimeout(6500);
-  const errors = [], writes = [];
+  const errors = [], writes = [], calls = [];
   let nonce, project;
   p.on("pageerror", e => errors.push(e.message));
   t.after(async () => { await p.close(); assert.deepEqual(errors, []); });
@@ -53,9 +53,10 @@ async function fixture(t, options = {}) {
         assert.equal(params.get("code_challenge_method"), "S256");
         assert.equal(params.get("response_type"), "code");
         assert.equal(params.get("redirect_uri"), base);
-        return route.fulfill({ status: 302, headers: {
-          location: base + "?code=mock&state=" + params.get("state"),
-        } });
+        // Nueva navegación interceptable incluso si no hay servidor en el puerto 5173.
+        const callback = base + "?code=mock&state=" + encodeURIComponent(params.get("state"));
+        return route.fulfill({ contentType: "text/html",
+          body: "<script>location.replace(" + JSON.stringify(callback) + ")</script>" });
       }
       if (path === "/oauth2/token") {
         const values = new URLSearchParams(req.postData());
@@ -74,7 +75,8 @@ async function fixture(t, options = {}) {
       if (path === "/logout") {
         assert.equal(params.get("logout_uri"), base);
         assert.equal(params.get("client_id"), client);
-        return route.fulfill({ status: 302, headers: { location: base } });
+        return route.fulfill({ contentType: "text/html",
+          body: "<script>location.replace(" + JSON.stringify(base) + ")</script>" });
       }
       return route.abort();
     }
@@ -82,6 +84,16 @@ async function fixture(t, options = {}) {
     if (path === "/api/simular") {
       assert.equal(req.headers().authorization, undefined);
       return route.fulfill({ json: calculation });
+    }
+    if (path.startsWith("/api/ia/")) {
+      assert.equal(req.headers().authorization, "Bearer " + token);
+      const body = req.postDataJSON();
+      assert.match(body.requestId, /^[a-f0-9-]{36}$/);
+      calls.push({ path, body });
+      if (options.aiHold) await options.aiHold.promise;
+      if (options.aiFailure) return route.fulfill({ status: options.aiFailure, json: { error: token } });
+      return route.fulfill({ json: { version: 1, operation: path.split("/").pop(),
+        source: "bedrock", ...options.ai } });
     }
     if (path.startsWith("/api/proyectos")) {
       assert.equal(req.headers().authorization, "Bearer " + token);
@@ -113,7 +125,7 @@ async function fixture(t, options = {}) {
     return route.fulfill({ contentType, body: Buffer.from(assets.get(file)) });
   });
   await p.goto(options.url ?? base);
-  return { p, writes };
+  return { p, writes, calls };
 }
 
 async function login(p, label = "Iniciar sesión") {
@@ -219,4 +231,110 @@ test("Expiración sin refresh y renovación con refresh", async t => {
   await renewable.waitForTimeout(2100);
   assert.equal(options.renewed, true);
   assert.ok(await renewable.locator(".signed").isVisible());
+});
+
+const step = (p, n) => p.locator("nav button").nth(n - 1).click();
+const panel = p => p.getByRole("region", { name: "Asistentes de Rendei" });
+
+test("IA · invitado, debounce y ediciones descriptivas sin consultas adicionales", async t => {
+  const { p, calls } = await fixture(t);
+  await step(p, 4);
+  await panel(p).getByText(/como invitado/).waitFor();
+  assert.equal(await button(p, "Sugerir materiales").count(), 0);
+  await p.locator(".items h3").waitFor();
+  let count = 0;
+  p.on("request", req => { if (req.url().endsWith("/api/simular")) count++; });
+  await step(p, 2);
+  await p.locator("#field-business").fill("Mi idea");
+  await p.locator("#field-city").fill("Ciudad");
+  await p.locator("#recipe-notes").fill("Otro texto");
+  await step(p, 4);
+  await p.getByRole("button", { name: /^Proveedor A/ }).click();
+  await p.waitForTimeout(650);
+  assert.equal(count, 0);
+  await p.locator("#field-price_A_base").fill("230");
+  await p.locator("#field-price_A_base").fill("238");
+  await p.locator(".items h3").waitFor();
+  assert.equal(count, 1);
+  assert.equal(calls.length, 0);
+});
+
+test("IA · solicitud única, alta revisada, equipo separado y vista móvil", async t => {
+  const options = { aiHold: Promise.withResolvers(), ai: { data: {
+    summary: "Pastel · Lista para revisar", observations: ["Comprueba el consumo."],
+    items: [{ name: "Harina", type: "principal", unit: "g", requiresReview: true, reason: "Mide el consumo." },
+      { name: "Batidora", type: "herramienta", unit: "pieza", requiresReview: true, reason: "Reutilizable." }],
+  } } };
+  const { p, calls, writes } = await fixture(t, options);
+  await login(p);
+  await step(p, 4);
+  const before = await p.locator(".items section").count();
+  await p.setViewportSize({ width: 360, height: 820 });
+  await button(p, "Sugerir materiales").click();
+  await panel(p).getByRole("status").waitFor();
+  assert.ok(await button(p, "Sugerir materiales").isDisabled());
+  assert.ok(await button(p, "Estimar precios de A").isDisabled());
+  options.aiHold.resolve();
+  await panel(p).getByText(/Batidora/).waitFor();
+  assert.equal(await button(p, "Agregar Batidora").count(), 0);
+  assert.equal(await p.locator(".items section").count(), before);
+  assert.ok(await panel(p).evaluate(el => el.scrollWidth <= el.clientWidth));
+  await panel(p).getByLabel("Nombre").fill("Harina integral");
+  await panel(p).getByLabel("Unidad").selectOption("kg");
+  await button(p, "Agregar Harina integral").click();
+  assert.equal(await p.locator(".items section").count(), before + 1);
+  assert.equal(await p.getByLabel("Unidad de consumo de harina integral").inputValue(), "kg");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, "/api/ia/materiales");
+  assert.equal(writes.length, 0);
+});
+
+test("IA · precios simulados, conservación, descarte y aceptación individual", async t => {
+  const row = { origin: "simulated", price: "160.00", range: { minimum: "150.00", base: "160.00", maximum: "160.00" },
+    referenceName: "Mezcla de cheesecake", source: "catalog_v1.json" };
+  const { p, calls } = await fixture(t, { ai: { data: { method: "Precios simulados", uncertainty: "Demostración",
+    items: [{ index: 0, price: null, origin: "confirmed" }, { ...row, index: 1 },
+      { index: 2, origin: "pending", price: null }, { index: 3, origin: "pending", price: null }] } } });
+  await login(p);
+  await step(p, 4);
+  await button(p, "Estimar precios de A").click();
+  await panel(p).getByText(/Precio confirmado/).waitFor();
+  assert.equal(await p.locator("#field-price_A_base").inputValue(), "240");
+  assert.equal(await p.locator("#field-price_A_mezcla").inputValue(), "");
+  assert.equal(calls[0].body.items[0].confirmed, true);
+  assert.equal(calls[0].body.items[0].price, undefined);
+  await button(p, "Descartar").click();
+  await panel(p).getByText("Referencia descartada.").waitFor();
+  await button(p, "Estimar precios de A").click();
+  await panel(p).getByLabel(/Precio para/).fill("155");
+  await button(p, "Aceptar precio").click();
+  assert.equal(await p.locator("#field-price_A_mezcla").inputValue(), "155");
+  assert.notEqual(calls[0].body.requestId, calls[1].body.requestId);
+});
+
+test("IA · cuotas, respaldo y asesor con cifras verificadas", async t => {
+  const options = { aiFailure: 429 };
+  const { p, calls } = await fixture(t, options);
+  await login(p);
+  await step(p, 8);
+  await button(p, "Consultar al asesor").click();
+  await panel(p).getByText(/agotó una cuota/).waitFor();
+  assert.ok(!(await panel(p).innerText()).includes(token));
+  options.aiFailure = 503;
+  await button(p, "Consultar al asesor").click();
+  await panel(p).getByText(/temporalmente no disponible/).waitFor();
+  options.aiFailure = 0;
+  options.ai = { source: "rules", reason: "disabled", data: { metrics: { profit: "800.00" },
+    recommendations: [{ metric: "profit", text: "Comprueba tus ventas." }], ranges: null } };
+  await button(p, "Consultar al asesor").click();
+  await panel(p).getByText(/Respaldo por reglas/).waitFor();
+  options.ai.source = "bedrock";
+  await panel(p).getByRole("checkbox").check();
+  await button(p, "Consultar al asesor").click();
+  await panel(p).getByText("Consejo priorizado por IA").waitFor();
+  assert.match(await panel(p).innerText(), /800\.00/);
+  assert.equal(calls.at(-1).body.compareRanges, true);
+  assert.equal(calls.at(-1).body.formData.description, undefined);
+  assert.equal(calls.at(-1).body.simulation, undefined);
+  assert.equal(calls.length, 4);
 });

@@ -21,6 +21,7 @@ import "./style.css";
 import { MaterialRow } from "./components/MaterialRow";
 import { Accounts } from "./auth";
 import { Projects } from "./components/Projects";
+import { Assistants } from "./components/Assistants";
 import { NumberField } from "./components/NumberField";
 import { cash, lots, pieces, sales } from "./format";
 import { useSimulation } from "./hooks/useSimulation";
@@ -252,6 +253,7 @@ function App() {
             )}
           </>
         )}
+        <Assistants page={page} form={form} ready={ready && !incomplete} change={change} />
         {page === 0 && (
           <div className="hero">
             <div>

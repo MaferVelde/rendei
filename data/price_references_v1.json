@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "simulated": true,
+  "currency": "MXN",
+  "origin": "simulated",
+  "method": "Base del proveedor A. Extremos de A y B para la misma presentación, sin envío.",
+  "uncertainty": "Supuestos de demostración. No representan cotizaciones ni variaciones observadas del mercado.",
+  "references": [
+    {"id": "reposteria.base", "category": "reposteria", "name": "Base de brownie", "quantity": 1, "unit": "kg", "minimum": 230, "base": 250, "maximum": 250, "source": "catalog_v1.json"},
+    {"id": "reposteria.mezcla", "category": "reposteria", "name": "Mezcla de cheesecake", "quantity": 800, "unit": "g", "minimum": 150, "base": 160, "maximum": 160, "source": "catalog_v1.json"},
+    {"id": "reposteria.crema", "category": "reposteria", "name": "Crema para batir", "quantity": 100, "unit": "ml", "minimum": 24, "base": 25, "maximum": 25, "source": "catalog_v1.json"},
+    {"id": "reposteria.fresas", "category": "reposteria", "name": "Fresas", "quantity": 250, "unit": "g", "minimum": 47, "base": 50, "maximum": 50, "source": "catalog_v1.json"},
+    {"id": "reposteria.chocolate", "category": "reposteria", "name": "Chocolate", "quantity": 100, "unit": "g", "minimum": 24, "base": 25, "maximum": 25, "source": "catalog_v1.json"},
+    {"id": "reposteria.empaque", "category": "reposteria", "name": "Caja, cordón y etiqueta", "quantity": 10, "unit": "juego", "minimum": 95, "base": 100, "maximum": 100, "source": "catalog_v1.json"},
+    {"id": "corte_y_confeccion.tela", "category": "corte_y_confeccion", "name": "Tela", "quantity": 1, "unit": "m", "minimum": 80, "base": 85, "maximum": 85, "source": "templates_v1.json"},
+    {"id": "corte_y_confeccion.hilo", "category": "corte_y_confeccion", "name": "Hilo", "quantity": 200, "unit": "m", "minimum": 28, "base": 32, "maximum": 32, "source": "templates_v1.json"},
+    {"id": "corte_y_confeccion.cierre", "category": "corte_y_confeccion", "name": "Cierre", "quantity": 1, "unit": "pieza", "minimum": 15, "base": 18, "maximum": 18, "source": "templates_v1.json"},
+    {"id": "corte_y_confeccion.entretela", "category": "corte_y_confeccion", "name": "Entretela", "quantity": 1, "unit": "m", "minimum": 39, "base": 42, "maximum": 42, "source": "templates_v1.json"},
+    {"id": "corte_y_confeccion.etiqueta", "category": "corte_y_confeccion", "name": "Etiqueta", "quantity": 10, "unit": "pieza", "minimum": 30, "base": 35, "maximum": 35, "source": "templates_v1.json"},
+    {"id": "corte_y_confeccion.empaque", "category": "corte_y_confeccion", "name": "Empaque", "quantity": 10, "unit": "pieza", "minimum": 55, "base": 60, "maximum": 60, "source": "templates_v1.json"},
+    {"id": "artesanias.cera", "category": "artesanias", "name": "Cera", "quantity": 1, "unit": "kg", "minimum": 155, "base": 165, "maximum": 165, "source": "templates_v1.json"},
+    {"id": "artesanias.fragancia", "category": "artesanias", "name": "Fragancia", "quantity": 100, "unit": "ml", "minimum": 95, "base": 110, "maximum": 110, "source": "templates_v1.json"},
+    {"id": "artesanias.mecha", "category": "artesanias", "name": "Mecha", "quantity": 10, "unit": "pieza", "minimum": 25, "base": 28, "maximum": 28, "source": "templates_v1.json"},
+    {"id": "artesanias.recipiente", "category": "artesanias", "name": "Recipiente", "quantity": 6, "unit": "pieza", "minimum": 165, "base": 180, "maximum": 180, "source": "templates_v1.json"},
+    {"id": "artesanias.etiqueta", "category": "artesanias", "name": "Etiqueta", "quantity": 12, "unit": "pieza", "minimum": 30, "base": 36, "maximum": 36, "source": "templates_v1.json"},
+    {"id": "artesanias.empaque", "category": "artesanias", "name": "Empaque", "quantity": 6, "unit": "juego", "minimum": 60, "base": 72, "maximum": 72, "source": "templates_v1.json"}
+  ]
+}

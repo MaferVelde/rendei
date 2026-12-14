@@ -189,7 +189,7 @@ Los datos corresponden a ejemplos simulados.
 - Los precios de referencia son simulados.
 - Advertencias menores de formularios pendientes de revision.
 - Origen de advertencia CSP pendiente de identificar.
-- Pendientes el despliegue de proyectos privados y la integración de Bedrock.
+- Proyectos privados desplegados en la fase 6.2. Activación de Bedrock pendiente.
 
 ## 10. Activación manual de S3
 
@@ -256,7 +256,7 @@ Regresion financiera con S3: aprobada.
 
 ## Fase 6.2 · proyectos privados
 
-**Estado local.** Según la configuración facilitada, existen el pool de Cognito, cliente SPA, autorizador, CORS y ambas tablas en `us-east-2`. La función de proyectos, permisos, rutas privadas y nueva interfaz quedan por publicar. No se verificaron los servicios en vivo en esta fase.
+**Desplegado en la fase 6.2.** Cognito, cliente SPA, autorizador, CORS, ambas tablas en `us-east-2`, Lambda de proyectos y rutas privadas están operativos. El procedimiento siguiente queda como referencia histórica.
 
 ### Preparación y permisos
 
@@ -285,20 +285,6 @@ Probar primero con dos cuentas administradas. Aplicar la [configuración Vite](.
 
 Para revertir, restaurar la compilación anterior o recompilar con `VITE_AUTH_ENABLED=false`, retirar rutas e invocaciones privadas y restaurar la versión anterior de proyectos si existe. Conservar las tablas y los datos. No cambiar la función financiera.
 
-### IA futura
-
-Reservar un rol distinto, con `dynamodb:UpdateItem` únicamente sobre `arn:aws:dynamodb:us-east-2:<cuenta>:table/rendei-ai-usage` para las tres operaciones de la transacción. Tabla con TTL en `expiresAt`. Variables predeterminadas del [módulo de reservas](arquitectura.md#reserva-previa-a-ia) en la futura función
-
-```text
-RENDEI_AI_USAGE_TABLE=rendei-ai-usage
-RENDEI_AI_MATERIALES=5
-RENDEI_AI_PRECIOS=10
-RENDEI_AI_CONSEJO=5
-RENDEI_AI_DAILY=200
-RENDEI_AI_TOTAL=1000
-```
-
-No activar permisos de modelos ni rutas de IA en esta fase.
 
 
 ## Validacion de autenticacion y persistencia en AWS
@@ -383,3 +369,47 @@ Los rechazos se confirmaron mediante CloudWatch.
 - Asistentes generativos de Bedrock pendientes.
 - Validacion real de cuotas de IA pendiente.
 - Escenarios de incertidumbre pendientes.
+
+## Fase 6.3 · asistentes
+
+Implementación local aún sin desplegar. La fase 6.2 sigue publicada. No reemplazar las funciones financiera o de proyectos. El rol de IA no necesita acceso a proyectos. Ver [contratos y reservas](arquitectura.md#asistentes-privados-de-la-fase-63).
+
+### Preparación manual
+
+1. Desde la raíz ejecutar `.\.venv\Scripts\python.exe scripts/package_lambda.py --ai`. Comprobar `Get-FileHash build/rendei-lambda-ai.zip -Algorithm SHA256`. Conservar la compilación de Amplify de la fase 6.2.
+2. Subir `data/price_references_v1.json` a la clave indicada abajo, con acceso privado y versionado. Mantener el catálogo y las plantillas originales. Verificar TTL en `expiresAt` de la tabla de uso.
+3. Crear el grupo de registros y un rol exclusivo para `rendei-ai-engine`. Usar Python 3.11, handler `backend.ai_lambda.lambda_handler`, 256 MB iniciales y 27 s de timeout. Configurar la integración HTTP API en 29 s y React en 32 s. Revisar duración y consumo antes de abrir el acceso.
+
+| Permisos del rol | Recurso |
+| --- | --- |
+| `bedrock:InvokeModel` | `arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-lite-v1:0` |
+| `dynamodb:UpdateItem`, `dynamodb:PutItem` | `arn:aws:dynamodb:us-east-2:<cuenta>:table/rendei-ai-usage` |
+| `s3:GetObject` | `arn:aws:s3:::rendei-catalog-2e9af9624849/references/v1/catalog_v1.json` y `arn:aws:s3:::rendei-catalog-2e9af9624849/references/v1/price_references_v1.json` |
+| `logs:CreateLogStream`, `logs:PutLogEvents` | `arn:aws:logs:us-east-2:<cuenta>:log-group:/aws/lambda/rendei-ai-engine:log-stream:*` |
+
+### Configuración inicial de la Lambda
+
+```dotenv
+RENDEI_BEDROCK_ENABLED=false
+RENDEI_BEDROCK_MODEL_ID=amazon.nova-lite-v1:0
+RENDEI_BEDROCK_MAX_TOKENS=700
+RENDEI_COGNITO_ISSUER=https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Je2Uas8oc
+RENDEI_COGNITO_CLIENT_ID=46fgkaoubi9vuu3g9ksj8frm3c
+RENDEI_CATALOG_SOURCE=s3
+RENDEI_CATALOG_BUCKET=rendei-catalog-2e9af9624849
+RENDEI_CATALOG_KEY=references/v1/catalog_v1.json
+RENDEI_PRICE_REFERENCES_KEY=references/v1/price_references_v1.json
+RENDEI_AI_USAGE_TABLE=rendei-ai-usage
+RENDEI_AI_MATERIALES=5
+RENDEI_AI_PRECIOS=10
+RENDEI_AI_CONSEJO=5
+RENDEI_AI_DAILY=200
+RENDEI_AI_TOTAL=1000
+```
+
+### Activación y reversión
+
+- Integrar las tres rutas POST de la API `3qdhst1j06` con payload 2.0, autorizador `2ak1k2` y scope obligatorio `rendei-api/access`. Autorizar `lambda:InvokeFunction` solo a `apigateway.amazonaws.com` para la cuenta propia y tres SourceArn exactos `arn:aws:execute-api:us-east-2:<cuenta>:3qdhst1j06/<stage>/POST/api/ia/<operación>` sustituyendo operación por `materiales`, `precios` y `consejo`. Mantener el CORS existente, sin Function URL. Verificar JWT ausente, scope incorrecto y respaldo sin consumo antes de habilitar el modelo.
+- Activar `RENDEI_BEDROCK_ENABLED=true` con cuentas administradas. Inferencia directa en Ohio con temperatura 0.1, límite de 600 a 800 tokens de salida, conexión 1 s y lectura 13 s. Comprobar fuente bedrock, coincidencia con las métricas, repetición del mismo UUID (409), contadores y TTL. El HTTP 200 por sí solo puede indicar reglas. Verificar cuota con un límite temporal de cero. No activar registro de prompts ni cuerpos.
+- Publicar desde React con la configuración vigente de Cognito, `VITE_AI_ENABLED=true` y `VITE_AI_TIMEOUT_MS=32000` después de `npm.cmd run build`. Mantener el autorregistro desactivado. Acotar el ritmo por ruta y vigilar transacciones fallidas en la tabla de 20 RRU/s y 20 WRU/s. Revisar tokens, errores y gasto contra el presupuesto mensual de 10 USD. Ni la alerta ni las cuotas garantizan un tope monetario.
+- Para detener el consumo fijar primero `RENDEI_BEDROCK_ENABLED=false`. Desactivar `VITE_AI_ENABLED` y recompilar o restaurar el ZIP de Amplify anterior. Retirar solo las tres rutas y los permisos nuevos si procede. Conservar los contadores y la persistencia financiera.

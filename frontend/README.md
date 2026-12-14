@@ -36,6 +36,18 @@ Después del despliegue manual, para usar el acceso real, conserva los valores p
 
 En la cabecera, abre **Mis emprendimientos**. Puedes conservar el formulario 15 minutos en la pestaña antes de identificarte y luego restaurarlo o descartarlo. Elige un título y guarda explícitamente. **Guardar simulación** también actualiza el proyecto. **Abrir y continuar** carga el formulario y recalcula. Para volver a una consulta anterior, abre de nuevo el panel del proyecto activo. Cerrar sesión limpia el contenido privado de la interfaz.
 
+## Asistentes
+
+La versión pública ya admite cuentas y proyectos. Para desarrollo sin AWS deja `VITE_AI_ENABLED=false`, `VITE_AUTH_ENABLED=false` y la base de API vacía. `npm.cmd run build` genera la interfaz local. `npm.cmd test` también compila en memoria una variante con autenticación e IA simuladas.
+
+Para publicar la fase 6.3 tras validar las rutas, conserva la configuración pública de la fase 6.2 y usa `VITE_AI_ENABLED=true` y `VITE_AI_TIMEOUT_MS=32000`. El tiempo de espera de cálculo sigue siendo independiente. Las variables de Vite se aplican al compilar.
+
+- En **Materiales**, solicita sugerencias y revisa el nombre y la unidad de cada fila. Tras agregarla, indica su consumo real. El equipo reutilizable solo se muestra como recordatorio.
+- **Estimar precios** trabaja con la presentación del proveedor seleccionado. Revisa la fuente y el rango de demostración. Puedes editar, aceptar como precio propio o descartar cada propuesta. Los precios que ya ingresaste permanecen intactos.
+- En **Consejos**, el asesor prioriza recomendaciones sobre métricas recalculadas. La comparación opcional mantiene fijos el precio de venta y el volumen. Los consejos por reglas siguen disponibles.
+
+Evita datos personales en las descripciones. Solo una acción explícita solicita IA. Cambiar de entrada invalida la respuesta, aunque una solicitud ya reservada puede consumir cuota. Guardar el formulario conserva las ediciones aceptadas y las simulaciones financieras. El texto de las respuestas de IA no se persiste.
+
 ## Edición y recuperación
 
 - **Crear mi emprendimiento** permite elegir una plantilla o un producto personalizado sin materiales. Cambiar de categoría restablece el formulario y solicita confirmación si hay ediciones. El nombre del emprendimiento, la descripción y la región solo se envían al guardar un proyecto privado. La recarga conserva el tema y restablece el formulario.

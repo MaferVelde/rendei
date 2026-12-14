@@ -7,6 +7,7 @@ from functools import lru_cache
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from .units import convert, count, number
@@ -96,7 +97,21 @@ def _validate_templates(doc: dict) -> None:
                 number(row[supplier], supplier)
 
 
+def _validate_prices(doc: dict) -> None:
+    _require(doc["currency"] == "MXN" and doc["origin"] == "simulated")
+    _require(doc["method"].strip() and doc["uncertainty"].strip())
+    _ids(doc["references"])
+    for row in doc["references"]:
+        _require(row["category"] in ("reposteria", "corte_y_confeccion", "artesanias"))
+        _require(re.fullmatch(row["category"] + r"\.[a-z0-9_-]{1,48}", row["id"]))
+        _require(row["name"].strip() and row["source"] in ("catalog_v1.json", "templates_v1.json"))
+        _require(convert(row["quantity"], row["unit"], row["unit"]) > 0)
+        low, base, high = (number(row[k], k) for k in ("minimum", "base", "maximum"))
+        _require(0 < low <= base <= high)
+
+
 _REFERENCES = {
+    "prices": ("price_references_v1.json", "RENDEI_PRICE_REFERENCES_KEY", _validate_prices),
     "catalog": ("catalog_v1.json", "RENDEI_CATALOG_KEY", _validate_catalog),
     "templates": ("templates_v1.json", "RENDEI_TEMPLATES_KEY", _validate_templates),
 }

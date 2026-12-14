@@ -137,6 +137,37 @@ button:disabled {
 .projects .hint, .projects article p { font-size: 14px; }
 .projects [role="alert"] { color: var(--error); }
 .projects [role="status"] { color: var(--accent); }
+.ai-panel {
+  margin: 16px 0 24px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--card);
+}
+.ai-panel p { font-size: 15px; margin: 10px 0 14px; }
+.ai-panel [role="alert"] { color: var(--error); }
+.ai-panel [role="status"] { color: var(--accent); }
+.ai-response { margin-top: 20px; }
+.ai-response ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  list-style: none;
+  padding: 0;
+  gap: 14px;
+}
+.ai-response li {
+  background: var(--bg);
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.ai-edit { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.ai-edit label { flex: 1 1 130px; }
+.ai-edit .input { background: var(--card); }
+.ai-edit button { max-width: 100%; padding: 10px 14px; font-size: 14px; }
+.ai-compare { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.ai-compare input { flex: none; width: 20px; height: 20px; }
 @media (max-width: 950px) {
   .bar .project-button {
     order: 1;

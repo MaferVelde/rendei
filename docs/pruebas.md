@@ -1,5 +1,26 @@
 # Plan de pruebas
 
+## Fase 6.3 · asistentes y cuotas
+
+El 14 de diciembre de 2026 pasaron las 327 pruebas Python en una sola ejecución completa (4.57 s) y las 34 pruebas de Chrome (116.05 s). Se añadieron 42 casos Python y cuatro de navegador. TypeScript y el build de Vite terminaron correctamente, con los avisos de directivas de lucide-react. Los servicios de AWS se simularon.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_ai.py tests/test_projects.py tests/test_references.py
+Set-Location frontend
+npm.cmd run build
+npm.cmd test
+Set-Location ..
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts/package_lambda.py --ai
+Get-FileHash build/rendei-lambda-ai.zip -Algorithm SHA256
+```
+
+- [Backend](../tests/test_ai.py) cubre identidad, entradas, reserva previa, repeticiones concurrentes, expiración, cuotas, fallos, validación de Converse, instrucciones dentro de los datos, cuatro categorías, compatibilidad de unidades, precios pendientes y propios, origen de las 18 referencias y recálculo financiero. Se comprobaron los resultados de A y B y la comparación de rangos.
+- [Chrome](../frontend/tests/projects.test.mjs) comprueba acceso de invitado, autenticación simulada, acciones explícitas, bloqueo durante consultas, revisión y alta individual en móvil, herramientas separadas, precios, cuota y respaldo. La [regresión de plantillas](../frontend/tests/simulation.test.mjs) cambia el presupuesto para generar una petición, ya que editar textos descriptivos no recalcula.
+- ZIP reproducible, importado desde una extracción limpia sin SDK. El artefacto generado tiene 22 archivos y 36 071 bytes. SHA-256 `769C7F369174F6700CC254CDE0F05DAB11EFDD23F621B92E2E5DA086FCC6004B`.
+
+Pendientes la inferencia y calidad de Nova Lite, permisos, cuotas, idempotencia y latencia reales de DynamoDB, precio v1 en S3 y las [rutas privadas en AWS](despliegue-aws.md#fase-63--asistentes). Las pruebas de esta fase no demuestran la causa de los fallos de red observados en producción.
+
 ## Fase 6.2 · cuentas, proyectos y reservas
 
 El 14 de diciembre de 2026 pasaron 24 pruebas focalizadas del backend y las 285 de la suite completa en una única ejecución. Pasaron también 30 pruebas en Chrome, incluidas las 23 históricas. La compilación ejecutó TypeScript y Vite con las cuentas desactivadas por defecto. El aviso de directivas de `lucide-react` no impidió generar `dist`.

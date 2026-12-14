@@ -399,6 +399,8 @@ test("3.3 · plantillas, cancelación, solicitud anterior y restauración", asyn
   const category = field(p, "category");
   const pending = await holdNext(p);
   await field(p, "business").fill("Taller del centro");
+  // El texto local ya no recalcula. Cambiar un dato financiero para retener la petición.
+  await field(p, "budget").fill("751");
   const body = await pending.received;
   for (const key of ["business", "city", "description"]) assert.ok(!(key in body));
   p.once("dialog", d => d.dismiss());
