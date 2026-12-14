@@ -26,10 +26,17 @@ FILES = (
 )
 
 
-def build_package(output: Path = OUTPUT) -> Path:
+PROJECT_FILES = (
+    "backend/projects_lambda.py", "backend/projects.py", "backend/dynamo.py",
+    *(name for name in FILES if name != "backend/lambda_function.py"),
+)
+PROJECT_OUTPUT = ROOT / "build" / "rendei-lambda-projects.zip"
+
+
+def build_package(output: Path = OUTPUT, *, files=FILES) -> Path:
     buffer = BytesIO()
     with ZipFile(buffer, "w") as archive:
-        for name in FILES:
+        for name in files:
             # Fijar fecha, permisos Unix y saltos de línea incluso en Windows.
             entry = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             entry.create_system = 3
@@ -42,5 +49,10 @@ def build_package(output: Path = OUTPUT) -> Path:
 
 
 if __name__ == "__main__":
-    package = build_package()
-    print(f"{package.relative_to(ROOT)} ({len(FILES)} archivos, {package.stat().st_size} bytes)")
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--projects", action="store_true")
+    args = parser.parse_args()
+    output, files = (PROJECT_OUTPUT, PROJECT_FILES) if args.projects else (OUTPUT, FILES)
+    package = build_package(output, files=files)
+    print(f"{package.relative_to(ROOT)} ({len(files)} archivos, {package.stat().st_size} bytes)")

@@ -22,7 +22,7 @@ before(async () => {
     "    threading.Thread(target=http.serve_forever, daemon=True).start()",
     "    sys.stdin.read()",
     "    http.shutdown()",
-  ].join("\n")], { cwd: root, windowsHide: true });
+  ].join("\n")], { cwd: root, windowsHide: true, env: { ...process.env, RENDEI_CATALOG_SOURCE: "local" } });
   server.stderr.resume();
   const port = await Promise.race([
     once(server.stdout, "data").then(([chunk]) => Number(chunk.toString().trim())),
@@ -60,6 +60,16 @@ async function open(t, stage = 4) {
   if (stage === 1) await step(p, 1);
   return p;
 }
+
+test("Cuentas desactivadas · invitado conserva el cálculo y las ocho etapas", async t => {
+  const p = await open(t, 6);
+  await button(p, "Mis emprendimientos").click();
+  await p.getByText(/acceso a cuentas está desactivado/).waitFor();
+  assert.equal(await button(p, "Iniciar sesión").count(), 0);
+  await p.keyboard.press("Escape");
+  assert.equal(await p.locator("nav button").count(), 8);
+  assert.match(await p.locator("main article").innerText(), /800\.00/);
+});
 
 // Retiene una respuesta real hasta que la prueba permita entregarla.
 async function holdNext(p) {

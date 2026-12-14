@@ -19,7 +19,7 @@ Abre [Rendei local](http://127.0.0.1:8765) y detén el servidor con Ctrl+C. Tras
 
 La interfaz llama a `POST /api/simular` en el mismo origen y espera JSON de tipo `simulation`, versión 1. El cliente valida los campos que consume de `data.original` y `data.scenario`. Los importes viajan como cadenas con dos decimales. Los resultados pendientes se identifican por separado de un importe cero.
 
-[.env.example](.env.example) documenta dos variables públicas opcionales. Para cambiar la configuración de desarrollo, crea un archivo `.env.local` en esta carpeta y vuelve a compilar.
+[.env.example](.env.example) documenta las variables públicas. Para cambiar la configuración de desarrollo, crea un archivo `.env.local` en esta carpeta y vuelve a compilar.
 
 | Variable | Valor por defecto | Uso |
 | --- | --- | --- |
@@ -28,9 +28,17 @@ La interfaz llama a `POST /api/simular` en el mismo origen y espera JSON de tipo
 
 Estas variables llegan al navegador. Nunca incluyas claves, tokens ni secretos. Las solicitudes no se reintentan automáticamente.
 
+## Mis emprendimientos
+
+El servidor local en el puerto 8765 permite calcular como invitado. Para probar sin AWS, usa `npm.cmd test` con las opciones de invitado. La suite adicional compila en memoria con acceso habilitado y simula los servicios. El servidor Python de desarrollo no implementa rutas privadas.
+
+Después del despliegue manual, para usar el acceso real, conserva los valores públicos de `VITE_COGNITO_AUTHORITY`, `VITE_COGNITO_CLIENT_ID`, `VITE_COGNITO_DOMAIN` y `VITE_COGNITO_SCOPE` del ejemplo. Configura `VITE_AUTH_ENABLED=true` y `VITE_API_BASE_URL=https://3qdhst1j06.execute-api.us-east-2.amazonaws.com`. Usa `npm.cmd exec -- vite --host 127.0.0.1 --port 5173 --strictPort` o el sitio Amplify autorizado. Activa `VITE_COGNITO_SIGNUP_ENABLED=true` solo cuando Cognito permita autorregistro. La recuperación de contraseña se inicia en el acceso administrado.
+
+En la cabecera, abre **Mis emprendimientos**. Puedes conservar el formulario 15 minutos en la pestaña antes de identificarte y luego restaurarlo o descartarlo. Elige un título y guarda explícitamente. **Guardar simulación** también actualiza el proyecto. **Abrir y continuar** carga el formulario y recalcula. Para volver a una consulta anterior, abre de nuevo el panel del proyecto activo. Cerrar sesión limpia el contenido privado de la interfaz.
+
 ## Edición y recuperación
 
-- **Crear mi emprendimiento** permite elegir una plantilla o un producto personalizado sin materiales. Cambiar de categoría restablece el formulario y solicita confirmación si hay ediciones. El nombre del emprendimiento, la descripción y la región permanecen en el navegador. La recarga conserva el tema y restablece el formulario.
+- **Crear mi emprendimiento** permite elegir una plantilla o un producto personalizado sin materiales. Cambiar de categoría restablece el formulario y solicita confirmación si hay ediciones. El nombre del emprendimiento, la descripción y la región solo se envían al guardar un proyecto privado. La recarga conserva el tema y restablece el formulario.
 - Para agregar un insumo, escribe su nombre, selecciona la unidad de consumo y luego una unidad de compra compatible. Elige uso por lote o por pieza. Las existencias se expresan en la unidad de consumo y requieren el valor histórico total. Si falta, el cálculo queda pendiente.
 - Se admite punto o coma como separador decimal, sin agrupación de miles. Un precio propio vacío usa la referencia. El cero es gratuito. Un signo aislado, una fracción incompleta o un número inválido detienen la solicitud hasta corregir el campo.
 - Un cambio válido de presentación elimina el precio propio de esa oferta. Al cambiar de proveedor, espera a que terminen de actualizarse su presentación, precio y envío. La cantidad de uso pertenece a la receta compartida.
