@@ -108,6 +108,42 @@ button:disabled {
   border-radius: 28px;
   font-size: 14px;
 }
+.signed {
+  font-size: 12px;
+  border-left: 1px solid currentColor;
+  padding-left: 10px;
+}
+.projects {
+  width: min(94vw, 690px);
+  max-height: 90dvh;
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--bg);
+  overscroll-behavior: contain;
+}
+.projects::backdrop { background: #001f25a8; }
+.projects .row { justify-content: space-between; gap: 8px; }
+.projects h2 { flex: 1; min-width: 0; }
+.projects article, .projects details, .projects .keep { margin: 16px 0; }
+.projects .keep { display: flex; gap: 8px; align-items: center; }
+.projects .keep input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--green);
+}
+.projects .hint, .projects article p { font-size: 14px; }
+.projects [role="alert"] { color: var(--error); }
+.projects [role="status"] { color: var(--accent); }
+@media (max-width: 950px) {
+  .bar .project-button {
+    order: 1;
+    width: 100%;
+    margin-bottom: 10px;
+  }
+}
 .brand {
   background: none;
   padding: 0;

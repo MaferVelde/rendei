@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalculationError, requestSimulation } from "../api/calculations";
 import type { FieldErrors, Form, Simulation } from "../types";
-import { materialIds, newMaterial, template, type Category } from "../templates";
+import { categories, materialIds, newMaterial, template, type Category } from "../templates";
 import { validate, zeroSales } from "../validation";
 
 const initial = template("reposteria");
@@ -60,8 +60,20 @@ export function useSimulation() {
   }, [request]);
 
   const error = current?.error;
+  function load(saved: Form) {
+    if (!Object.hasOwn(categories, saved.category)) return;
+    const next = template(saved.category as Category);
+    for (const id of materialIds(next)) {
+      for (const key of Object.keys(newMaterial(id))) delete next[key];
+    }
+    for (const id of materialIds(saved)) Object.assign(next, newMaterial(id));
+    const form = { ...next, ...saved };
+    setSynced(undefined);
+    setRequest({ version: ++version.current, form, errors: validate(form), dirty: false });
+  }
+
   return {
-    form, ids, dirty, busy, result: current?.result, error: error?.message,
+    form, ids, dirty, busy, load, result: current?.result, error: error?.message,
     errors: error?.field ? { ...errors, [error.field]: "Revisa este valor." } : errors,
     switching: busy && !!synced && synced !== form.supplier,
     change: (patch: Form) => update(patch),

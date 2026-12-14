@@ -19,6 +19,8 @@ import "@fontsource-variable/inter/index.css";
 import "./style.css";
 
 import { MaterialRow } from "./components/MaterialRow";
+import { Accounts } from "./auth";
+import { Projects } from "./components/Projects";
 import { NumberField } from "./components/NumberField";
 import { cash, lots, pieces, sales } from "./format";
 import { useSimulation } from "./hooks/useSimulation";
@@ -90,7 +92,7 @@ function App() {
   const page = destination.page;
   const [dark, setDark] = useState(localStorage.theme === "dark");
   const [confirmed, confirm] = useState(true);
-  const { form, ids, dirty, change, remove, retry, reset, result, busy, error, errors, switching } =
+  const { form, ids, dirty, change, remove, retry, reset, load, result, busy, error, errors, switching } =
     useSimulation();
   const category = form.category as Category;
   const firstError = Object.keys(errors)[0];
@@ -201,6 +203,12 @@ function App() {
             <Logo />
           </button>
           <span className="demo">Referencias simuladas · MXN</span>
+          <Projects form={form} complete={ready && !incomplete} dirty={dirty}
+            restore={(saved, stage, verified) => {
+              load(saved);
+              confirm(verified);
+              go(stage);
+            }} />
           <button
             className="light"
             onClick={() => {
@@ -645,4 +653,4 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Accounts><App /></Accounts>);

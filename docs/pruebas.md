@@ -1,5 +1,23 @@
 # Plan de pruebas
 
+## Fase 6.2 · cuentas, proyectos y reservas
+
+El 14 de diciembre de 2026 pasaron 24 pruebas focalizadas del backend y las 285 de la suite completa en una única ejecución. Pasaron también 30 pruebas en Chrome, incluidas las 23 históricas. La compilación ejecutó TypeScript y Vite con las cuentas desactivadas por defecto. El aviso de directivas de `lucide-react` no impidió generar `dist`.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_projects.py
+Set-Location frontend
+npm.cmd run build
+npm.cmd test
+Set-Location ..
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts/package_lambda.py --projects
+```
+
+[Backend](../tests/test_projects.py) cubre autorización v2, aislamiento, revisión, manipulación de entradas, límites, cálculos y transacciones con un doble de DynamoDB en memoria. Comprueba concurrencia, cambio de día UTC, TTL, fallo cerrado y ZIP reproducible con importación aislada. El paquete de proyectos generado contiene 17 archivos y 24 716 bytes. Su SHA-256 es `B90164FF3A2F963D0ECC52BB58B5A0F66F322BE07D82E2998DB1F32096315032`.
+
+[Chrome](../frontend/tests/projects.test.mjs) compila una variante en memoria y simula el proveedor y la API. Comprueba PKCE, nonce erróneo, limpieza de URL y borrador, renovación, expiración, cierre, guardado, consulta, confirmación, teclado y ancho de 360 px. La [regresión local](../frontend/tests/simulation.test.mjs) cubre invitado, ocho etapas y ambos temas. Quedan pendientes OAuth y recuperación reales, IAM, el autorizador, CORS, transacciones y concurrencia reales de DynamoDB, y la verificación del despliegue con dos cuentas.
+
 ## Fase 6.1 · referencias privadas
 
 El 13 de diciembre de 2026 pasaron 141 pruebas focalizadas y las 261 de la suite completa en Python 3.11.9. Se ejecutaron desde la raíz con S3 simulado, sin credenciales, navegador ni compilación de React.

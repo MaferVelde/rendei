@@ -10,12 +10,12 @@ Rendei ayuda a quienes venden productos por lote a decidir qué comprar, cuánto
 
 Rendei permite configurar un emprendimiento en la [interfaz local de ocho vistas](frontend/README.md) con React, TypeScript y Vite. Un servidor de desarrollo conecta el [motor en Python](backend/rendei/), el [catálogo simulado](data/catalog_v1.json), las [plantillas](data/templates_v1.json) y el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json). El motor funciona sin red, credenciales ni dependencias externas. Los consejos actuales se basan en reglas.
 
-Las fases 4.1 y 4.2 añaden un [handler para HTTP API v2 y un ZIP reproducible](docs/arquitectura.md#lambda-y-http-api-v2) con [pruebas locales](docs/pruebas.md#fases-41-y-42). La publicación en AWS y la integración web con Bedrock siguen pendientes.
+El MVP público usa Amplify, API Gateway, Lambda y referencias privadas de S3. La fase 6.2 añade en local **Mis emprendimientos**, acceso opcional con Cognito, una Lambda independiente para proyectos y reservas de cuota para una futura integración de IA. Las cuentas están desactivadas por defecto. El cálculo como invitado sigue disponible. Consulta la [configuración](frontend/README.md) y el [despliegue manual](docs/despliegue-aws.md#fase-62--proyectos-privados).
 
 | Recurso | Estado |
 | --- | --- |
 | Ejecución local | Motor con Python 3.11 e interfaz compilada con Node.js y npm. |
-| Demo | pendiente |
+| Demo | [Rendei](https://rendei.amplify.app/) · MVP anterior a la fase 6.2 |
 | Video | pendiente |
 | Pruebas | Pytest para motor, adaptador, HTTP local, handler y paquete extraído. Chrome con Playwright para la interfaz. |
 
@@ -71,7 +71,7 @@ La opción **Probar el ejemplo** lleva directamente al producto de repostería. 
 
 ## Arquitectura prevista
 
-La interfaz en React, TypeScript y Vite se publicaría en AWS Amplify. Una HTTP API de Amazon API Gateway conectaría la interfaz con AWS Lambda. El motor en Python usaría `Decimal` y un catálogo de prueba privado en Amazon S3. Al solicitar un consejo, Nova Lite en Amazon Bedrock explicaría cifras verificadas. Si falla, se mostrarían reglas de cálculo identificadas. CloudWatch recibiría métricas y errores sin contenido privado.
+El motor financiero sigue usando `Decimal` y Simulation v1. Los proyectos se guardan solo por acción explícita, con un máximo de 20 por cuenta y 10 consultas financieras por proyecto. El [diseño de almacenamiento y cuotas](docs/arquitectura.md#proyectos-y-cuotas) separa las responsabilidades de cada función. Bedrock y los tres asistentes siguen pendientes.
 
 ## Fuentes y límites
 

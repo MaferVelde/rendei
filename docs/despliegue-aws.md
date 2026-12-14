@@ -23,8 +23,8 @@ Servicios de soporte:
 - Catalogos JSON incluidos en el paquete Lambda.
 
 El frontend está publicado en https://rendei.amplify.app. La fase 6.1 de S3
-solo se ha preparado en local. Los datos del artefacto siguiente corresponden
-al despliegue anterior.
+ya está activa con 256 MB. Los datos del artefacto siguiente corresponden
+al despliegue anterior a S3.
 
 ## 3. AWS Lambda
 
@@ -189,11 +189,11 @@ Los datos corresponden a ejemplos simulados.
 - Los precios de referencia son simulados.
 - Advertencias menores de formularios pendientes de revision.
 - Origen de advertencia CSP pendiente de identificar.
-- Activación de S3 e integración de Bedrock pendientes.
+- Pendientes el despliegue de proyectos privados y la integración de Bedrock.
 
 ## 10. Activación manual de S3
 
-La propietaria debe realizar estos pasos en `us-east-2`. No se ha cargado ningún objeto ni cambiado el rol o la función en esta fase.
+Procedimiento de referencia de la fase 6.1 ya completada en `us-east-2`. No repetir al desplegar proyectos.
 
 1. Subir las copias originales de `data/catalog_v1.json` y `data/templates_v1.json` al bucket privado existente, con las claves indicadas abajo. Mantener bloqueo de acceso público, SSE-S3 y versionado.
 2. Agregar al rol de ejecución financiero únicamente `s3:GetObject` para `arn:aws:s3:::rendei-catalog-2e9af9624849/references/v1/catalog_v1.json`. Conservar los permisos de logs. No se requieren listado, escritura ni lectura de versiones. Reservar la lectura de `references/v1/templates_v1.json` para el futuro rol que la necesite.
@@ -253,3 +253,49 @@ No se provoco una interrupcion deliberada de S3 en produccion.
 
 Suite Python local: 261 pruebas aprobadas.
 Regresion financiera con S3: aprobada.
+
+## Fase 6.2 · proyectos privados
+
+**Estado local.** Según la configuración facilitada, existen el pool de Cognito, cliente SPA, autorizador, CORS y ambas tablas en `us-east-2`. La función de proyectos, permisos, rutas privadas y nueva interfaz quedan por publicar. No se verificaron los servicios en vivo en esta fase.
+
+### Preparación y permisos
+
+Desde la raíz, ejecutar `.\.venv\Scripts\python.exe scripts/package_lambda.py --projects`. El resultado independiente es `build/rendei-lambda-projects.zip`. Verificar con `Get-FileHash build/rendei-lambda-projects.zip -Algorithm SHA256`. Conservar las versiones publicadas para la reversión.
+
+1. Preparar `rendei-projects-engine` con Python 3.11, handler `backend.projects_lambda.lambda_handler`, 256 MB y 10 segundos como punto de partida. Usar boto3 del runtime. Mantener `RENDEI_CATALOG_SOURCE=local` con el catálogo v1 del ZIP, equivalente al aprobado. No requiere acceso a S3.
+2. Configurar `RENDEI_PROJECTS_TABLE=rendei-projects`, `RENDEI_COGNITO_ISSUER=https://cognito-idp.us-east-2.amazonaws.com/us-east-2_Je2Uas8oc` y `RENDEI_COGNITO_CLIENT_ID=46fgkaoubi9vuu3g9ksj8frm3c`. Los dos últimos son obligatorios. Sin ellos el servicio privado falla cerrado.
+3. Crear previamente el grupo de logs. Conceder al rol exclusivo de proyectos `logs:CreateLogStream` y `logs:PutLogEvents` sobre `arn:aws:logs:us-east-2:<cuenta>:log-group:/aws/lambda/rendei-projects-engine:log-stream:*`. Limitar `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:PutItem`, `dynamodb:UpdateItem` y `dynamodb:DeleteItem` a `arn:aws:dynamodb:us-east-2:<cuenta>:table/rendei-projects`. Las condiciones forman parte de esas escrituras. No hay operaciones ConditionCheck independientes. Mantener sin cambios el rol financiero.
+4. Integrar solo las cinco rutas siguientes con HTTP API `3qdhst1j06` y payload 2.0. Exigir en cada una el autorizador JWT `rendei-jwt-authorizer` (`2ak1k2`), emisor y audiencia anteriores, origen `$request.header.Authorization` y scope `rendei-api/access`. Aplicar a la política de invocación de Lambda el principal `apigateway.amazonaws.com`, acción `lambda:InvokeFunction`, cuenta de origen y un SourceArn por método y ruta `arn:aws:execute-api:us-east-2:<cuenta>:3qdhst1j06/<stage>/<método>/api/proyectos`, añadiendo `/*` solo para los tres métodos de detalle. Sustituir cuenta y stage por sus valores reales. Sin Function URL ni permisos de invocación directa para usuarios.
+
+| Método y ruta | Solicitud y respuesta |
+| --- | --- |
+| GET /api/proyectos | `cursor` UUID opcional. 200 con `items` y `nextCursor` |
+| POST /api/proyectos | JSON con `title`, `status` (draft o completed), `formData` y `saveQuery` booleano opcional. 201 con proyecto y revisión |
+| GET /api/proyectos/{id} | 200 con proyecto, simulación y consultas |
+| PUT /api/proyectos/{id} | Mismos campos que al crear más `revision`. 200 con la nueva revisión |
+| DELETE /api/proyectos/{id} | Parámetro `?revision=N`. 200 con `deleted=true` |
+
+`formData` contiene los campos planos de texto de React, incluida `category`. Los materiales se identifican por `name_{id}` y sus campos asociados. El servidor genera el UUID y la simulación. Los errores cubren formato (400), sesión (401), alcance (403), recurso (404), conflicto (409), validación (422), cuota (429) e indisponibilidad (503). Ante una escritura incierta, volver a listar antes de repetirla.
+
+### Activación, verificación y reversión
+
+Mantener públicas las rutas de salud y simulación. Conservar CORS en Gateway con los orígenes de Amplify, localhost y 127.0.0.1 del puerto 5173, métodos GET, POST, PUT, DELETE y OPTIONS y cabeceras content-type, accept y authorization. Validar el preflight sin exigir JWT. En Cognito conservar el cliente público sin secreto, código con PKCE, correo verificado y scopes `openid email rendei-api/access`. Las URL de regreso y logout son `https://rendei.amplify.app/`, `http://localhost:5173/` y `http://127.0.0.1:5173/`.
+
+Probar primero con dos cuentas administradas. Aplicar la [configuración Vite](../frontend/README.md#mis-emprendimientos) y compilar con `npm.cmd run build`. Verificar acceso, recuperación, renovación, cierre, denegación sin scope, aislamiento, edición concurrente y eliminación. Revisar que los logs no incluyan códigos OAuth, cabeceras ni entradas privadas. Publicar en Amplify solo tras validar. Mantener desactivado el autorregistro hasta habilitarlo en el pool.
+
+Para revertir, restaurar la compilación anterior o recompilar con `VITE_AUTH_ENABLED=false`, retirar rutas e invocaciones privadas y restaurar la versión anterior de proyectos si existe. Conservar las tablas y los datos. No cambiar la función financiera.
+
+### IA futura
+
+Reservar un rol distinto, con `dynamodb:UpdateItem` únicamente sobre `arn:aws:dynamodb:us-east-2:<cuenta>:table/rendei-ai-usage` para las tres operaciones de la transacción. Tabla con TTL en `expiresAt`. Variables predeterminadas del [módulo de reservas](arquitectura.md#reserva-previa-a-ia) en la futura función
+
+```text
+RENDEI_AI_USAGE_TABLE=rendei-ai-usage
+RENDEI_AI_MATERIALES=5
+RENDEI_AI_PRECIOS=10
+RENDEI_AI_CONSEJO=5
+RENDEI_AI_DAILY=200
+RENDEI_AI_TOTAL=1000
+```
+
+No activar permisos de modelos ni rutas de IA en esta fase.

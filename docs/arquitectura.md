@@ -2,7 +2,7 @@
 
 ## Implementación local de la fase 3.3
 
-[Rendei](../README.md) funciona con ocho vistas locales, un adaptador HTTP de desarrollo y el motor financiero Python. El despliegue, los permisos en la nube y la integración web de Bedrock siguen pendientes. La prueba previa por CLI fue independiente. La aplicación actual ofrece consejos por reglas.
+[Rendei](../README.md) funciona con ocho vistas locales, un adaptador HTTP de desarrollo y el motor financiero Python. La aplicación pública ofrece consejos por reglas. La integración web de Bedrock sigue pendiente.
 
 1. [El formulario](../frontend/src/validation.ts) conserva los textos de edición y detecta entradas vacías, incompletas e inválidas. [El hook de simulación](../frontend/src/hooks/useSimulation.ts) asigna una versión a cada edición, reintento o restablecimiento. Tras 160 ms sin cambios, envía solo formularios válidos. Cancela la solicitud anterior y descarta respuestas de versiones antiguas, incluidos sus errores.
 2. [Las plantillas de interfaz](../frontend/src/templates.ts) construyen un formulario independiente a partir del ejemplo y los [datos versionados](../data/templates_v1.json). El formulario controla las filas incluso sin resultados. Cada alta recibe un identificador estable y cada oferta se identifica por proveedor y material. Al eliminar una fila se descartan ambas ofertas. Cambiar de plantilla invalida la solicitud anterior. Durante la sincronización de otro proveedor se deshabilitan su presentación, precio y envío. Los resultados económicos requieren una respuesta de la versión actual y el rendimiento confirmado.
@@ -24,7 +24,7 @@ El formulario anterior sigue siendo válido. Sin categoría ni lista de material
 
 ## Lambda y HTTP API v2
 
-El [handler](../backend/lambda_function.py) usa **Python 3.11** (`python3.11`) y conserva el punto de entrada **`backend.lambda_function.lambda_handler`**. La integración de referencias de la fase 6.1 está preparada en local y pendiente de despliegue.
+El [handler](../backend/lambda_function.py) usa **Python 3.11** (`python3.11`) y conserva el punto de entrada **`backend.lambda_function.lambda_handler`**. La integración de referencias de la fase 6.1 ya está desplegada.
 
 `lambda_handler(event, context)` recibe eventos con `version: "2.0"`, método en `requestContext.http.method` y ruta en `rawPath` o, si falta, `requestContext.http.path`. Las rutas deben llegar sin prefijo de etapa. La respuesta proxy incluye `statusCode`, `headers`, `body` como texto JSON y `isBase64Encoded: false`.
 
@@ -62,6 +62,35 @@ El [cargador](../backend/rendei/references.py) valida primero la copia empaqueta
 La caché en memoria distingue referencia, fuente, bucket y clave. Con configuración estable hace un intento por objeto y entorno (conexión de 1 s, lectura de 2 s, sin reintentos). Una configuración incompleta, falla del SDK, descarga inválida o divergencia deja el respaldo local en caché hasta renovar el entorno. El evento JSON `reference_cached` registra una vez la fuente y validación de la copia elegida, versión y motivo general del respaldo.
 
 Una futura Lambda para el asistente de materiales, el estimador de precios y el asesor de rentabilidad podrá usar `load_reference("catalog")` y `load_reference("templates")`. Bedrock y el esquema de `price_references_v1.json` (procedencia, unidad, presentación, moneda, rangos y calidad de evidencia) quedan pendientes.
+
+## Proyectos y cuotas
+
+Fase 6.2 implementada en local. El MVP público ya dispone de la fase 6.1 de S3. Los cálculos y salud siguen siendo públicos. Las [rutas privadas](despliegue-aws.md#fase-62--proyectos-privados) usan una función distinta.
+
+### Identidad y privacidad
+
+El acceso administrado de Cognito usa Authorization Code con PKCE. `oidc-client-ts` crea el estado, gestiona el verificador y valida el nonce generado con `State`. `react-oidc-context` procesa el retorno. El navegador elimina los parámetros del callback y conserva la sesión en `sessionStorage`. Antes del vencimiento renueva si hay refresh token. Al expirar, recibir 401 o cerrar sesión se descarta la vista privada. El cierre explícito también redirige al logout de Cognito. Solo el cliente de proyectos añade el access token. Las URL de retorno y salida requieren un origen autorizado.
+
+El borrador temporal es opcional, con vigencia de 15 minutos y eliminación al restaurar o descartar. Guardar en DynamoDB siempre exige una acción del usuario. Evitar datos personales en formularios. Eliminar un proyecto elimina sus consultas del elemento. **La eliminación de cuenta no está implementada**. Para atenderla, verificar al solicitante, bloquear el acceso, identificar su `sub`, borrar sus proyectos y contador, tratar los contadores diarios según retención y eliminar la identidad en Cognito mediante un proceso administrativo separado. Borrar solo la identidad dejaría datos huérfanos.
+
+### Datos y concurrencia
+
+- `rendei-projects` usa `pk=USER#{sub}` y `sk=PROJECT#{uuid4}`. El [handler](../backend/projects_lambda.py) obtiene el propietario exclusivamente de `requestContext.authorizer.jwt.claims.sub` y comprueba token de acceso, scope, emisor y cliente. No interpreta JWT enviados por el navegador. Las lecturas por clave ajena o inexistente dan el mismo 404.
+- Cada proyecto guarda ID, título, categoría, estado, fechas UTC, `schemaVersion=1`, `catalogVersion=1` y `revision`. Los atributos `formData`, `simulation`, `summary` y `savedQueries` contienen JSON compacto en cadenas para conservar orden e importes decimales. El borrador admite entradas incompletas. Para completar, la Lambda ejecuta el adaptador con las referencias empaquetadas. Solo el servidor genera Simulation v1.
+- Hasta 10 consultas explícitas con tipo `simulation`, versión, fecha, catálogo, entradas y resumen comprobado. Recuperarlas recalcula el escenario. No se admite contenido de IA. Límites de 32 KiB por solicitud, 40 materiales y 192 KiB por elemento serializado.
+- La creación y eliminación incluyen `sk=META#PROJECTS` en la misma transacción, con incremento condicionado a menos de 20 o decremento condicionado a saldo positivo. PUT y DELETE requieren la revisión vigente. Un conflicto requiere reabrir el proyecto. El listado usa Query por propietario y prefijo, con proyección de resúmenes y hasta cinco por página. El cursor solo contiene el UUID. No hay TTL en proyectos.
+
+### Reserva previa a IA
+
+El futuro consumidor llamará a [`reserve(sub, operation)`](../backend/ai_usage.py) inmediatamente antes de una única invocación. Solo un retorno normal autoriza esa llamada. Una transacción incrementa tres contadores en `rendei-ai-usage`, cada uno condicionado a estar por debajo del límite.
+
+| pk | sk | Límite predeterminado |
+| --- | --- | --- |
+| `USER#{sub}` | `DAY#{AAAA-MM-DD}#{operación}` | materiales 5, precios 10, consejo 5 |
+| `GLOBAL` | `DAY#{AAAA-MM-DD}` | 200 |
+| `GLOBAL` | `HACKATHON` | 1000 acumuladas, sin TTL |
+
+El día cambia a las 00:00 UTC mediante claves nuevas. `expiresAt` marca en segundos Unix el inicio del segundo día siguiente para limpieza. Un límite de cero bloquea la operación. `QuotaExceeded` corresponde a 429. Una respuesta incierta, un fallo de configuración o indisponibilidad implican 503 y ninguna invocación. Cada transacción tiene un `ClientRequestToken` único. El SDK usa un solo intento. No repetir una reserva incierta ni devolver cuotas automáticamente. Otra llamada a `reserve` representa una reserva nueva. La futura API deberá deduplicar solicitudes externas antes de reservar. No existen rutas ni llamadas a Bedrock en esta fase.
 
 ## Flujo propuesto para AWS
 
@@ -101,10 +130,10 @@ Una caída de la API de cálculo impediría obtener nuevos resultados verificado
 
 ## Seguridad y privacidad propuestas
 
-- Mantener el catálogo de prueba en S3 con acceso público bloqueado. Conceder al rol de Lambda solo lectura de los objetos necesarios, invocación del modelo autorizado y escritura en los registros previstos. Verificar los permisos antes de publicar.
-- Mantener credenciales, perfiles, secretos y datos privados fuera del repositorio, de la compilación de Vite y del navegador. Solo la configuración pública, como la dirección futura de la API, podrá llegar al cliente.
+- Mantener el catálogo de prueba en S3 con acceso público bloqueado. El rol financiero conserva lectura del catálogo y escritura de logs. Separar los permisos de proyectos y del futuro consumidor de IA.
+- Mantener credenciales de AWS, perfiles y secretos fuera del repositorio y del navegador. Solo la configuración pública se incorpora a la compilación de Vite.
 - Limitar los orígenes web permitidos al entorno correspondiente y validar las solicitudes en el servidor. Usar el catálogo simulado para la demo y evitar capturar información personal o domicilios.
-- Evitar guardar proyectos, recetas o historiales en el servidor. Registrar en CloudWatch solo datos operativos como duración, código de error, conteo de solicitudes y uso del respaldo. Omitir cuerpos, cabeceras sensibles, instrucciones y respuestas del modelo.
+- Guardar solo por solicitud explícita del propietario. Registrar en CloudWatch solo datos operativos como duración, estado y uso del respaldo. Omitir cuerpos, cabeceras sensibles, instrucciones y respuestas del modelo.
 
 ## Límites de uso y gasto previstos
 
