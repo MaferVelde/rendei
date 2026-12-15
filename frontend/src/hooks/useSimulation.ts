@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalculationError, requestSimulation } from "../api/calculations";
+import { CalculationError, financialInputs, requestSimulation } from "../api/calculations";
 import type { FieldErrors, Form, Simulation } from "../types";
 import { categories, materialIds, newMaterial, template, type Category } from "../templates";
 import { validate, zeroSales } from "../validation";
@@ -29,7 +29,9 @@ export function useSimulation() {
       }
       if (zeroSales(next)) next.discount = "0";
       const modified = !!options.remove || Object.keys(patch).length > 0;
-      return { version: id, form: next, errors: validate(next),
+      const same = JSON.stringify(financialInputs(previous.form)) === JSON.stringify(financialInputs(next));
+      const retry = !modified && !options.category;
+      return { version: same && !retry ? previous.version : id, form: next, errors: validate(next),
         dirty: !options.category && (modified || previous.dirty) };
     });
   }
@@ -37,7 +39,7 @@ export function useSimulation() {
   useEffect(() => {
     if (Object.keys(request.errors).length || !materialIds(request.form).length) return;
     const controller = new AbortController();
-    const active = () => version.current === request.version && !controller.signal.aborted;
+    const active = () => !controller.signal.aborted;
     const timer = window.setTimeout(async () => {
       try {
         const result = await requestSimulation(request.form, controller.signal);
@@ -52,12 +54,12 @@ export function useSimulation() {
             ? error : new CalculationError("No se pudo actualizar el cálculo."),
         });
       }
-    }, 160);
+    }, 500);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [request]);
+  }, [request.version]);
 
   const error = current?.error;
   function load(saved: Form) {

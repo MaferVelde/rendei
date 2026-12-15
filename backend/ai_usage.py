@@ -10,7 +10,11 @@ OPERATIONS = {"materiales": 5, "precios": 10, "consejo": 5}
 
 
 class QuotaExceeded(Exception):
-    """La futura API debe responder 429."""
+    """Responder 429."""
+
+
+class DuplicateRequest(Exception):
+    """Una reserva previa nunca se convierte en permiso para volver a invocar."""
 
 
 class ReservationUnavailable(Exception):
@@ -24,10 +28,15 @@ def _limit(name: str, default: int) -> int:
     return value
 
 
-def reserve(sub: str, operation: str, *, client=None, now=None) -> None:
+def reserve(sub: str, operation: str, *, request_id=None, fingerprint=None, client=None, now=None) -> None:
     """Un retorno normal autoriza una sola llamada. sub procede del autorizador."""
     if operation not in OPERATIONS or not re.fullmatch(r"[a-zA-Z0-9-]{1,128}", sub):
         raise ValueError("Identidad u operación inválida")
+    if request_id is not None or fingerprint is not None:
+        if not (isinstance(request_id, str) and re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", request_id)
+                and isinstance(fingerprint, str) and re.fullmatch("[0-9a-f]{64}", fingerprint)):
+            raise ValueError("Identificador de reserva inválido")
     try:
         instant = now or datetime.now(timezone.utc)
         if instant.utcoffset() is None:
@@ -42,6 +51,16 @@ def reserve(sub: str, operation: str, *, client=None, now=None) -> None:
             ("GLOBAL", "HACKATHON", _limit("TOTAL", 1000)),
         ]
         writes = []
+        if request_id:
+            # La clave no incluye la huella. Cambiar el contenido tampoco permite repetir el ID.
+            second = int(instant.timestamp())
+            writes.append({"Put": {
+                "TableName": table,
+                "Item": {**dynamo.key(f"USER#{sub}", f"REQUEST#{operation}#{request_id}"),
+                         "fingerprint": {"S": fingerprint}, "expiresAt": {"N": str(second + 86400)}},
+                "ConditionExpression": "attribute_not_exists(pk) OR expiresAt <= :now",
+                "ExpressionAttributeValues": {":now": {"N": str(second)}},
+            }})
         for pk, sk, maximum in limits:
             if maximum == 0:
                 raise QuotaExceeded
@@ -63,6 +82,9 @@ def reserve(sub: str, operation: str, *, client=None, now=None) -> None:
     except QuotaExceeded:
         raise
     except Exception as exc:
-        if dynamo.failed_condition(exc) is not None:
+        index = dynamo.failed_condition(exc)
+        if request_id and index == 0:
+            raise DuplicateRequest from None
+        if index is not None:
             raise QuotaExceeded from None
         raise ReservationUnavailable from None

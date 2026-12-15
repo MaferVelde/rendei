@@ -113,10 +113,15 @@ async function readResponse(response: Response, form: Form): Promise<Simulation>
   return body.data;
 }
 
-export async function requestSimulation(form: Form, signal: AbortSignal): Promise<Simulation> {
-  const timeout = AbortSignal.timeout(timeoutMs);
+export function financialInputs(form: Form) {
   // Estos textos son locales y no intervienen en los cálculos.
   const { business, city, description, ...inputs } = form;
+  return inputs;
+}
+
+export async function requestSimulation(form: Form, signal: AbortSignal): Promise<Simulation> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const inputs = financialInputs(form);
   try {
     const response = await fetch(baseUrl + "/api/simular", {
       method: "POST",

@@ -10,12 +10,14 @@ Rendei ayuda a quienes venden productos por lote a decidir qué comprar, cuánto
 
 Rendei permite configurar un emprendimiento en la [interfaz local de ocho vistas](frontend/README.md) con React, TypeScript y Vite. Un servidor de desarrollo conecta el [motor en Python](backend/rendei/), el [catálogo simulado](data/catalog_v1.json), las [plantillas](data/templates_v1.json) y el [ejemplo de cheesecake](data/examples/cheesecake_brownie.json). El motor funciona sin red, credenciales ni dependencias externas. Los consejos actuales se basan en reglas.
 
-El MVP público usa Amplify, API Gateway, Lambda y referencias privadas de S3. La fase 6.2 añade en local **Mis emprendimientos**, acceso opcional con Cognito, una Lambda independiente para proyectos y reservas de cuota para una futura integración de IA. Las cuentas están desactivadas por defecto. El cálculo como invitado sigue disponible. Consulta la [configuración](frontend/README.md) y el [despliegue manual](docs/despliegue-aws.md#fase-62--proyectos-privados).
+El MVP público usa Amplify, API Gateway, Lambda y referencias privadas de S3. **Mis emprendimientos**, Cognito y DynamoDB ya están desplegados. Se verificó el aislamiento entre dos cuentas en la fase 6.2. El autorregistro público sigue desactivado. El cálculo como invitado permanece disponible.
+
+La Lambda de IA v3 está desplegada según la responsable del proyecto. La **fase 6.4.2** prepara localmente v4. El catálogo resuelve las coincidencias exactas sin inferencia. Nova Lite revisa equivalencias de nombres y prioriza recomendaciones calculadas por el motor. Consulta la [configuración de React](frontend/README.md#asistentes) y la [actualización manual de IA](docs/despliegue-aws.md#fase-64--actualizar-solo-el-código-de-ia).
 
 | Recurso | Estado |
 | --- | --- |
 | Ejecución local | Motor con Python 3.11 e interfaz compilada con Node.js y npm. |
-| Demo | [Rendei](https://rendei.amplify.app/) · MVP anterior a la fase 6.2 |
+| Demo | [Rendei](https://rendei.amplify.app/) · Fase 6.3 |
 | Video | pendiente |
 | Pruebas | Pytest para motor, adaptador, HTTP local, handler y paquete extraído. Chrome con Playwright para la interfaz. |
 
@@ -71,7 +73,7 @@ La opción **Probar el ejemplo** lleva directamente al producto de repostería. 
 
 ## Arquitectura prevista
 
-El motor financiero sigue usando `Decimal` y Simulation v1. Los proyectos se guardan solo por acción explícita, con un máximo de 20 por cuenta y 10 consultas financieras por proyecto. El [diseño de almacenamiento y cuotas](docs/arquitectura.md#proyectos-y-cuotas) separa las responsabilidades de cada función. Bedrock y los tres asistentes siguen pendientes.
+El motor financiero sigue usando `Decimal` y Simulation v1. Los proyectos se guardan solo por acción explícita, con un máximo de 20 por cuenta y 10 consultas financieras por proyecto. El [diseño de almacenamiento y cuotas](docs/arquitectura.md#proyectos-y-cuotas) separa las responsabilidades de cada función. Las respuestas de IA son temporales. Los [rangos de precios](data/price_references_v1.json) proceden de los proveedores simulados A y B y carecen de verificación comercial.
 
 ## Fuentes y límites
 
@@ -88,4 +90,4 @@ El motor financiero sigue usando `Decimal` y Simulation v1. Los proyectos se gua
 | [Arquitectura](docs/arquitectura.md) | Flujo previsto, seguridad, control de uso y respaldo por reglas. |
 | [Pruebas](docs/pruebas.md) | Trazabilidad de los 39 casos originales, resultados del motor y verificaciones pendientes. |
 
-Las pruebas locales contrastan estos importes con cálculos dinámicos y verifican la personalización y la recuperación de la interfaz. Las pruebas en la nube quedan pendientes.
+Las pruebas locales contrastan estos importes con cálculos dinámicos y verifican la personalización y la recuperación de la interfaz. La validación en la nube del paquete v4 queda pendiente.

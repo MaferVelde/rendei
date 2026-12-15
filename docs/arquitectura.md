@@ -2,9 +2,9 @@
 
 ## Implementación local de la fase 3.3
 
-[Rendei](../README.md) funciona con ocho vistas locales, un adaptador HTTP de desarrollo y el motor financiero Python. La aplicación pública ofrece consejos por reglas. La integración web de Bedrock sigue pendiente.
+[Rendei](../README.md) funciona con ocho vistas locales, un adaptador HTTP de desarrollo y el motor financiero Python. La responsable confirmó el despliegue de la Lambda de IA v3. La fase 6.4.2 prepara v4 localmente.
 
-1. [El formulario](../frontend/src/validation.ts) conserva los textos de edición y detecta entradas vacías, incompletas e inválidas. [El hook de simulación](../frontend/src/hooks/useSimulation.ts) asigna una versión a cada edición, reintento o restablecimiento. Tras 160 ms sin cambios, envía solo formularios válidos. Cancela la solicitud anterior y descarta respuestas de versiones antiguas, incluidos sus errores.
+1. [El formulario](../frontend/src/validation.ts) conserva los textos de edición y detecta entradas vacías, incompletas e inválidas. [El hook de simulación](../frontend/src/hooks/useSimulation.ts) espera 500 ms y envía solo formularios válidos. Conserva la versión si los datos del cálculo son idénticos, incluso al editar negocio, ciudad o descripción. Cancela solicitudes obsoletas y descarta respuestas de versiones antiguas. Ante 429 permite reintento manual. La causa de los fallos de red observados en producción sigue sin confirmarse.
 2. [Las plantillas de interfaz](../frontend/src/templates.ts) construyen un formulario independiente a partir del ejemplo y los [datos versionados](../data/templates_v1.json). El formulario controla las filas incluso sin resultados. Cada alta recibe un identificador estable y cada oferta se identifica por proveedor y material. Al eliminar una fila se descartan ambas ofertas. Cambiar de plantilla invalida la solicitud anterior. Durante la sincronización de otro proveedor se deshabilitan su presentación, precio y envío. Los resultados económicos requieren una respuesta de la versión actual y el rendimiento confirmado.
 3. [El cliente HTTP](../frontend/src/api/calculations.ts) usa el mismo origen por defecto o la base pública configurada en Vite. Valida el estado HTTP, el JSON, la envoltura de Simulation v1, el proveedor y los campos utilizados de ambos escenarios. Distingue valores nulos y cero. Ante errores presenta mensajes locales y ofrece reintento manual. El tiempo de espera predeterminado es de diez segundos.
 4. [El servidor de desarrollo](../frontend/local.py) sirve la compilación en la interfaz de bucle local, acepta JSON de menos de 32 KiB por `POST /api/simular` y traduce errores a respuestas HTTP. [El adaptador](../frontend/adapter.py) valida las entradas, adapta el proyecto y llama a `simulate` y `to_payload`. No depende del servidor ni modifica el proyecto base.
@@ -61,11 +61,11 @@ El [cargador](../backend/rendei/references.py) valida primero la copia empaqueta
 
 La caché en memoria distingue referencia, fuente, bucket y clave. Con configuración estable hace un intento por objeto y entorno (conexión de 1 s, lectura de 2 s, sin reintentos). Una configuración incompleta, falla del SDK, descarga inválida o divergencia deja el respaldo local en caché hasta renovar el entorno. El evento JSON `reference_cached` registra una vez la fuente y validación de la copia elegida, versión y motivo general del respaldo.
 
-Una futura Lambda para el asistente de materiales, el estimador de precios y el asesor de rentabilidad podrá usar `load_reference("catalog")` y `load_reference("templates")`. Bedrock y el esquema de `price_references_v1.json` (procedencia, unidad, presentación, moneda, rangos y calidad de evidencia) quedan pendientes.
+La Lambda de IA usa `load_reference("prices")` para los [precios v1](../data/price_references_v1.json) y el adaptador usa `load_reference("catalog")`. Se conserva la validación contra la copia empaquetada y el respaldo local. Las plantillas permanecen en el ZIP.
 
 ## Proyectos y cuotas
 
-Fase 6.2 implementada en local. El MVP público ya dispone de la fase 6.1 de S3. Los cálculos y salud siguen siendo públicos. Las [rutas privadas](despliegue-aws.md#fase-62--proyectos-privados) usan una función distinta.
+Las fases 6.1 y 6.2 ya están desplegadas. Los cálculos y salud siguen siendo públicos. Las [rutas privadas](despliegue-aws.md#fase-62--proyectos-privados) usan una función distinta.
 
 ### Identidad y privacidad
 
@@ -82,7 +82,7 @@ El borrador temporal es opcional, con vigencia de 15 minutos y eliminación al r
 
 ### Reserva previa a IA
 
-El futuro consumidor llamará a [`reserve(sub, operation)`](../backend/ai_usage.py) inmediatamente antes de una única invocación. Solo un retorno normal autoriza esa llamada. Una transacción incrementa tres contadores en `rendei-ai-usage`, cada uno condicionado a estar por debajo del límite.
+El [cliente Bedrock](../backend/bedrock.py) llama a [`reserve`](../backend/ai_usage.py) inmediatamente antes de una única invocación. Solo un retorno normal autoriza esa llamada. Una transacción escribe la reserva e incrementa tres contadores en `rendei-ai-usage`, cada uno condicionado a estar por debajo del límite.
 
 | pk | sk | Límite predeterminado |
 | --- | --- | --- |
@@ -90,7 +90,55 @@ El futuro consumidor llamará a [`reserve(sub, operation)`](../backend/ai_usage.
 | `GLOBAL` | `DAY#{AAAA-MM-DD}` | 200 |
 | `GLOBAL` | `HACKATHON` | 1000 acumuladas, sin TTL |
 
-El día cambia a las 00:00 UTC mediante claves nuevas. `expiresAt` marca en segundos Unix el inicio del segundo día siguiente para limpieza. Un límite de cero bloquea la operación. `QuotaExceeded` corresponde a 429. Una respuesta incierta, un fallo de configuración o indisponibilidad implican 503 y ninguna invocación. Cada transacción tiene un `ClientRequestToken` único. El SDK usa un solo intento. No repetir una reserva incierta ni devolver cuotas automáticamente. Otra llamada a `reserve` representa una reserva nueva. La futura API deberá deduplicar solicitudes externas antes de reservar. No existen rutas ni llamadas a Bedrock en esta fase.
+El día cambia a las 00:00 UTC mediante claves nuevas. `expiresAt` marca en segundos Unix el inicio del segundo día siguiente para limpieza de los diarios. Un límite de cero bloquea la operación. La cuarta escritura es un Put condicional con `pk=USER#{sub}`, `sk=REQUEST#{operación}#{requestId}`, huella SHA-256 del JSON canónico y expiración a 24 horas. La clave bloquea incluso una carga distinta con el mismo ID. Se compara la expiración en la condición sin esperar al borrado físico. El token interno de transacción es independiente del ID del navegador. No se reutilizan reservas ni se devuelven cuotas.
+
+| Caso | Respuesta |
+| --- | --- |
+| ID reservado, incluso con entradas distintas | 409, sin inferencia ni nuevos incrementos |
+| Cuota agotada | 429, sin inferencia |
+| Reserva incierta, conflicto no clasificado o DynamoDB indisponible | 503, sin inferencia ni reintento automático |
+| IA desactivada, configuración inválida o ninguna opción compatible | 200 con reglas, sin reserva |
+| Timeout de Converse o respuesta inválida o truncada | 200 con reglas si la función puede responder. Se conserva la reserva |
+| Timeout de navegador o Gateway | Resultado incierto. No repetir automáticamente. Una consulta nueva con otro UUID puede consumir otra cuota |
+
+### Asistentes privados de la fase 6.3
+
+La [Lambda independiente](../backend/ai_lambda.py) reutiliza el contexto JWT y el lector de JSON de proyectos. Requiere POST v2, cuerpo UTF-8 de hasta 32 KiB y `requestId` UUID v4. La respuesta contiene `version=1`, `operation`, `source` (bedrock o rules), `data` y motivo opcional. El [contrato de salida](../backend/assistants.py) admite identificadores permitidos y nombres de insumos validados. Se rechazan claves extra, identificadores repetidos, índices ajenos, prosa libre, llamadas a herramientas, números no admitidos y respuestas sin fin de turno. Solo se registra estado operativo, duración, validación, respaldo, error controlado y tokens disponibles.
+
+| POST | Entradas además de requestId | Salida en data |
+| --- | --- | --- |
+| `/api/ia/materiales` | `category`, `product`, `description` y `materials` opcional con nombres existentes | `summary`, `items` con tipo, nombre, unidad, motivo y revisión, y `observations` |
+| `/api/ia/precios` | `category` e `items` con nombre `name`, presentación `quantity` en texto, `unit` y booleano `confirmed` | Filas por índice con procedencia, precio y rango cuando aplica, moneda, método e incertidumbre |
+| `/api/ia/consejo` | `formData` financiero, `compareRanges` booleano y `costVariationPct` entero de 1 a 50, ambos opcionales | Métricas recalculadas, recomendaciones vinculadas, `ranges` y `sensitivity` independientes |
+
+### Validación y revisión en la fase 6.4
+
+Se conservan el modelo fijo, el contexto de hasta 16 KiB y una llamada por reserva. El sistema pide JSON puro. El analizador acepta también un único bloque completo con tres acentos graves, etiqueta opcional `json` y saltos LF o CRLF. El límite de 8192 bytes se aplica antes de retirar delimitadores. Se exige `end_turn`, rol de asistente y un único contenido de texto. Tras validar el JSON estricto y sus claves únicas, cada asistente valida su esquema.
+
+El registro operativo distingue `unexpected_response_shape`, `unexpected_stop_reason`, `response_too_large`, `invalid_json`, `invalid_schema`, `unknown_reference` e `invalid_selection`. El cliente sigue recibiendo el respaldo con `reason=invalid_output`. Se omiten cuerpos, prompts, identificadores privados y cifras de usuario. Evitar datos personales al describir un producto, pues el filtrado de contactos no es exhaustivo.
+
+Para materiales se conservan `ids` y `checks`. El modelo puede añadir `new` con objetos de cuatro campos exactos. El nombre `name` admite de 2 a 48 caracteres tras normalización y hasta cinco palabras. Se restringen caracteres y expresiones de riesgo. El campo `type` admite principal, consumible, empaque o herramienta. La unidad `unit` admite g, kg, ml, l, cm, m, pieza o juego. Solo las dos últimas son válidas para equipo. Se exige `requiresReview=true`. Se admiten hasta ocho sugerencias combinadas y de una a tres observaciones conocidas. Se omiten nombres repetidos o ya presentes. Python proporciona la justificación. Las herramientas se muestran aparte y los insumos se agregan solo por confirmación, con consumo y precios en blanco. La validación léxica no certifica la pertinencia, clasificación o denominación comercial de un nombre nuevo.
+
+Desde v3, si faltan observaciones en una lista vacía se usan unidad y equipo. Se validan las propuestas nuevas por separado tras comprobar el esquema y el límite combinado. Una respuesta sin propuestas es válida. Si todas fallan, se usa el respaldo.
+
+### Precios y consejo en v4
+
+Las 18 presentaciones en MXN se derivan de los JSON de catálogo y plantillas. La base corresponde a A y los extremos al menor y mayor precio simulado entre A y B, sin envío. Se convierten únicamente unidades compatibles con Decimal. Se conserva todo precio propio.
+
+1. Una coincidencia única por categoría, nombre normalizado y presentación compatible se calcula directamente. Las filas ambiguas, incompatibles, sin evidencia o con texto censurado quedan pendientes. Si no hay parejas por revisar, la API responde con `source=rules` y `reason=catalog` o `no_candidates`. El registro indica `validation=deterministic`, sin respaldo, reserva ni invocación.
+2. Para una equivalencia lingüística revisada, el servidor asocia una clave efímera con una sola fila y referencia compatible. Nova recibe solo esas parejas, sin precios ni índices del formulario. Puede aceptar claves mediante `{"matches":["p1"]}` o abstenerse con `{"matches":[]}`. Se ignoran claves repetidas, desconocidas y entradas malformadas en listas de hasta 40 elementos. Una lista no vacía sin ninguna selección válida activa el respaldo con `invalid_price_selection`. Las coincidencias exactas se conservan. Todos los importes provienen del catálogo.
+3. El asesor recibe métricas verificadas y un diccionario de acciones disponibles. El contrato interno sigue siendo un objeto mínimo, por ejemplo `{"priorities":["cost"]}`. Se exigen de una a tres claves distintas, ordenadas y aplicables. Una clave desconocida activa el respaldo con `invalid_advice_id`. Las frases y resultados provienen del servidor.
+
+El registro `validation=partial` incluye solo recuentos de selecciones aceptadas y descartadas junto a la telemetría operativa habitual. En precios esos recuentos corresponden exclusivamente a la selección del modelo. Se conserva la respuesta pública v1. Una reserva generativa sigue autorizando un solo intento. Las consultas puramente deterministas no reservan identificador ni consumen cuota.
+
+### Comparaciones independientes
+
+- `compareRanges` vuelve a ejecutar el motor con mínimo, base y máximo a precio de venta y volumen fijos. Respeta precios propios, requiere una referencia exacta por cada importe pendiente y omite la comparación si no puede calcularla. En las 18 referencias la base coincide con el máximo.
+- `costVariationPct` solicita un supuesto hipotético de compra. La interfaz propone 10 %. Python adapta una copia del formulario y ejecuta `simulate` con precios de paquete del proveedor activo multiplicados por 1 ± el porcentaje, incluidos precios propios y empaques. El motor consume primero existencias al valor histórico. Solo varía el costo de la compra nueva que se consume en el lote. Se conserva el prorrateo del envío y la proyección del costo por pieza del motor. No se revalúan existencias ni se modela una reposición mensual adicional.
+- Se mantienen precio y ventas originales, rendimiento, mano de obra, energía, envío y gastos fijos. El descuento y el volumen alternativo del simulador siguen en su escenario independiente. El modelo no calcula ni recibe estas variantes. El formulario y las referencias permanecen intactos.
+- `data.sensitivity` es nulo si no se pide. Incluye `percent` y filas `favorable`, `base` y `adverse` con utilidad mensual `profit`, diferencia `difference` en MXN y `percentChange` sobre el valor absoluto de la utilidad base. Si la base a centavos es cero, el porcentaje es nulo. Se usa Decimal y se redondea la salida a dos decimales. También está disponible en el respaldo por reglas.
+
+El HTTP 429 por cuota reservada en DynamoDB incluye `code=ai_quota_exceeded`. El navegador distingue señales explícitas de limitación de frecuencia si están disponibles por CORS. Sin ellas muestra un límite temporal de origen incierto. No se reintenta. El cambio de identidad desmonta el estado privado, aborta solicitudes e invalida respuestas tardías. Cancelar no revierte una reserva ya efectuada. Solo se guardan las ediciones aceptadas cuando el usuario guarda su proyecto. La persistencia de respuestas generativas queda pendiente.
 
 ## Flujo propuesto para AWS
 
@@ -114,10 +162,10 @@ CloudWatch recibiría métricas de operación y errores depurados a lo largo de 
 
 ## Consejos y recuperación ante fallos
 
-El cálculo, la comparación y la simulación deben funcionar sin invocar el modelo. La interfaz solicitará IA únicamente por acción explícita en Consejos.
+El cálculo, la comparación de proveedores y la simulación funcionan sin invocar el modelo. La interfaz solicita IA únicamente por acción explícita en Materiales o Consejos.
 
 1. Preparar desde el motor un resumen mínimo de cifras comprobadas y supuestos. Omitir texto libre de la idea, datos de contacto, domicilio, receta y precios privados por fila.
-2. Pedir a Nova Lite que explique la decisión con esas cifras. Validar que importes, unidades, porcentajes y metas coincidan con el escenario. Rechazar cifras inventadas, promesas de demanda o recomendaciones que contradigan el cálculo.
+2. Pedir a Nova Lite que priorice acciones con esas cifras. El servidor valida cada identificador y selecciona los textos y las métricas correspondientes.
 3. Si la respuesta es válida, identificarla como **IA**. Ante indisponibilidad, tiempo agotado, límite de uso o una respuesta inválida, usar **Reglas de cálculo** con los mismos resultados verificados. Si faltan datos para calcular, pedir que se completen.
 
 | Condición | Ejemplo de consejo por reglas |
@@ -144,4 +192,4 @@ Una caída de la API de cálculo impediría obtener nuevos resultados verificado
 | Nova Lite | Limitar solicitudes y tokens de entrada y salida. No invocar al escribir, cambiar de tema o mover el descuento. Conservar el respaldo por reglas. |
 | Monitoreo y gasto | Revisar consumo y retención de registros. Evaluar alertas de $1, $5 y $10 USD antes de créditos. Son avisos y el gasto puede seguir creciendo. |
 
-Los valores operativos y las alertas están pendientes de configuración y verificación. Los importes en USD corresponden al uso de infraestructura. El ejemplo de producto se calcula en MXN. Al finalizar la evaluación se prevé revisar el consumo y retirar los recursos de demo que dejen de usarse.
+El presupuesto mensual configurado es de 10 USD. Verificar límites y alertas de la nueva función al activarla. El ejemplo de producto se calcula en MXN. Al finalizar la evaluación se prevé revisar el consumo y retirar los recursos de demo que dejen de usarse.

@@ -1,0 +1,18 @@
+{
+  "output": {
+    "message": {
+      "role": "assistant",
+      "content": [
+        {
+          "text": "{\"ids\":[],\"new\":[{\"name\":\"Arcilla para ceramica\",\"type\":\"principal\",\"unit\":\"kg\",\"requiresReview\":true},{\"name\":\"Pintura para ceramica\",\"type\":\"consumible\",\"unit\":\"ml\",\"requiresReview\":true},{\"name\":\"Pincel fino\",\"type\":\"herramienta\",\"unit\":\"pieza\",\"requiresReview\":true},{\"name\":\"Horno para ceramica\",\"type\":\"herramienta\",\"unit\":\"pieza\",\"requiresReview\":true},{\"name\":\"Papel de lija\",\"type\":\"consumible\",\"unit\":\"pieza\",\"requiresReview\":true},{\"name\":\"Espßtulas ceramica\",\"type\":\"herramienta\",\"unit\":\"pieza\",\"requiresReview\":true},{\"name\":\"Molde para ceramica\",\"type\":\"herramienta\",\"unit\":\"pieza\",\"requiresReview\":true},{\"name\":\"Secador de aire\",\"type\":\"herramienta\",\"unit\":\"pieza\",\"requiresReview\":true}],\"checks\":[]}"
+        }
+      ]
+    }
+  },
+  "stopReason": "end_turn",
+  "usage": {
+    "inputTokens": 869,
+    "outputTokens": 197,
+    "totalTokens": 1066
+  }
+}
